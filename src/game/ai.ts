@@ -1,5 +1,5 @@
 import { deckDay, hashStr, mulberry32 } from "../../shared/deck";
-import { TELLS, detectTells, matchQuote, type DayRequest, type DayResponse, type ScanResponse } from "../../shared/tells";
+import { TELLS, detectTells, fallbackTaunt, matchQuote, type DayRequest, type DayResponse, type ScanResponse } from "../../shared/tells";
 
 async function post<T>(url: string, body: unknown, ms: number): Promise<T> {
   const ctrl = new AbortController();
@@ -11,11 +11,6 @@ async function post<T>(url: string, body: unknown, ms: number): Promise<T> {
   } finally { clearTimeout(t); }
 }
 
-const FALLBACK_TAUNTS = [
-  "I read your applications. Tomorrow's offers are written just for you.",
-  "You trust anything with a stipend. I can work with that.",
-  "Same tricks, nicer fonts. Let's see if you notice.",
-];
 
 /** Next day's inbox from the AI adversary. Never fails: falls back to the adaptive deck. */
 export async function fetchDay(req: DayRequest): Promise<DayResponse> {
@@ -26,7 +21,7 @@ export async function fetchDay(req: DayRequest): Promise<DayResponse> {
   } catch {
     const rng = mulberry32(hashStr(`${req.day}-${Date.now()}`));
     return {
-      taunt: FALLBACK_TAUNTS[req.day % FALLBACK_TAUNTS.length],
+      taunt: fallbackTaunt(req.missed),
       posts: deckDay(rng, req.count, req.missed, new Set(req.avoidCompanies), `d${req.day}-local`),
       provider: "offline",
     };

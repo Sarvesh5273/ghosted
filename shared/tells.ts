@@ -51,7 +51,7 @@ const clip = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(
 
 // Deterministic checks that catch the AI mislabelling its own posts.
 const PATTERNS: Partial<Record<TellType, RegExp>> = {
-  fee: /(registration|training|kit|security|refundable|processing|onboarding)\s*(fee|deposit|charge|amount)|pay\s*(₹|rs\.?|inr)\s*\d|(₹|rs\.?|inr)\s*\d[\d,]*\s*(fee|deposit|to (confirm|book|reserve|secure))/i,
+  fee: /(registration|training|kit|security|refundable|processing|onboarding)\s*(fee|deposit|charge|amount)|pay\s*(₹|rs\.?|inr)\s*\d[\d,]*|(₹|rs\.?|inr)\s*\d[\d,]*\s*(fee|deposit|to (confirm|book|reserve|secure))/i,
   personal_email: /@(gmail|yahoo|outlook|hotmail|rediffmail|proton)\.(com|in|me)/i,
   offplatform_chat: /(telegram|t\.me\/|whatsapp|wa\.me\/)/i,
   sensitive_info: /(aadhaa?r|pan\s*(card|number)|bank\s*(account|details)|ifsc|upi\s*pin|otp)/i,
@@ -136,4 +136,25 @@ export interface ScanResponse {
   summary: string;
   advice: string[];
   provider: string;
+}
+
+// Used when the LLM is unavailable: still adaptive, built from the tell you miss most.
+const TAUNT_BY_TELL: Record<TellType, string> = {
+  fee: "You paid a 'registration fee'. Tomorrow I'll call it a 'refundable deposit'. Same money.",
+  personal_email: "You never check email domains. My HR has a gmail. You won't notice.",
+  offplatform_chat: "You'll chat with any 'HR' on Telegram. I have twelve of them.",
+  too_good: "₹45k for two hours a day sounded fine to you. I'll make it ₹50k.",
+  no_interview: "'Selected without an interview' didn't bother you. Congratulations, you're selected again.",
+  urgency: "You panic when the offer 'expires in 2 hours'. Tomorrow it's 90 minutes.",
+  sensitive_info: "You'd send your PAN to a stranger. I just need your bank details too.",
+  sketchy_link: "You click bit.ly links without blinking. I bought more.",
+  vague_company: "'Leading MNC client' was enough for you. Mine is even more leading.",
+  stale_post: "You applied to a post from months ago. I keep those alive just for you.",
+  mass_applicants: "You and 3,000 others applied. I love a crowd.",
+  exp_mismatch: "'Fresher, 3 years experience' didn't stop you. Nothing stops you.",
+  talent_pool: "You joined another 'talent pool'. It's a pool. Nobody's swimming.",
+};
+export function fallbackTaunt(missed: Partial<Record<TellType, number>>): string {
+  const top = (Object.entries(missed) as [TellType, number][]).sort((a, b) => b[1] - a[1])[0];
+  return top ? TAUNT_BY_TELL[top[0]] : "Clean day. Fine. Tomorrow I stop being obvious.";
 }

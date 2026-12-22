@@ -26,6 +26,7 @@ export function PostCard({ post, flags, onToggle, stamp, reveal, compact }: Prop
     tellFields.set(f, [...(tellFields.get(f) || []), TELLS[t.type].label]);
   }
 
+  // A plain render helper (not a component) so clicking a field never remounts the card.
   const F = ({ f, children, className = "" }: { f: Field; children: React.ReactNode; className?: string }) => {
     const flagged = flags.includes(f);
     const tell = tellFields.get(f);
@@ -33,6 +34,7 @@ export function PostCard({ post, flags, onToggle, stamp, reveal, compact }: Prop
       <span
         className={`fld ${className} ${flagged ? "flagged" : ""} ${tell ? "tell" : ""} ${onToggle ? "clickable" : ""}`}
         onClick={onToggle ? (e) => { e.stopPropagation(); onToggle(f); } : undefined}
+        key={f}
         title={onToggle ? "Click to flag as suspicious" : tell?.join(" · ")}
       >
         {children}
@@ -52,18 +54,18 @@ export function PostCard({ post, flags, onToggle, stamp, reveal, compact }: Prop
         <div className="head-text">
           {chat ? (
             <>
-              <F f="contact" className="sender">{post.contact}</F>
-              <F f="meta" className="meta">{post.meta}</F>
+              {F({ f: "contact", className: "sender", children: <>{post.contact}</> })}
+              {F({ f: "meta", className: "meta", children: <>{post.meta}</> })}
             </>
           ) : post.channel === "email" ? (
             <>
-              <div className="from">From: <F f="contact">{post.contact}</F></div>
-              <F f="meta" className="meta">{post.meta}</F>
+              <div className="from">From: {F({ f: "contact", children: <>{post.contact}</> })}</div>
+              {F({ f: "meta", className: "meta", children: <>{post.meta}</> })}
             </>
           ) : (
             <>
-              <F f="company" className="company-head">{post.company}</F>
-              <F f="meta" className="meta">{post.meta}</F>
+              {F({ f: "company", className: "company-head", children: <>{post.company}</> })}
+              {F({ f: "meta", className: "meta", children: <>{post.meta}</> })}
             </>
           )}
         </div>
@@ -72,13 +74,13 @@ export function PostCard({ post, flags, onToggle, stamp, reveal, compact }: Prop
 
       <div className={chat ? "bubble" : "post-body"}>
         <div className="title">
-          <F f="role" className="role">{post.role}</F>
-          {post.channel !== "linkedin" && <> <span className="at">at</span> <F f="company" className="company">{post.company}</F></>}
+          {F({ f: "role", className: "role", children: <>{post.role}</> })}
+          {post.channel !== "linkedin" && <> <span className="at">at</span> {F({ f: "company", className: "company", children: <>{post.company}</> })}</>}
         </div>
-        <div className="row"><span className="lbl">Stipend</span><F f="stipend">{post.stipend || "Not mentioned"}</F></div>
-        <div className="row"><span className="lbl">Needs</span><F f="requirements">{post.requirements}</F></div>
-        <F f="body" className="body-text">{post.body}</F>
-        {post.channel === "linkedin" && <div className="row apply-via"><span className="lbl">Apply</span><F f="contact">{post.contact}</F></div>}
+        <div className="row"><span className="lbl">Stipend</span>{F({ f: "stipend", children: <>{post.stipend || "Not mentioned"}</> })}</div>
+        <div className="row"><span className="lbl">Needs</span>{F({ f: "requirements", children: <>{post.requirements}</> })}</div>
+        {F({ f: "body", className: "body-text", children: <>{post.body}</> })}
+        {post.channel === "linkedin" && <div className="row apply-via"><span className="lbl">Apply</span>{F({ f: "contact", children: <>{post.contact}</> })}</div>}
       </div>
 
       {stamp && (

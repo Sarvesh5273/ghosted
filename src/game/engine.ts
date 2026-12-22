@@ -120,7 +120,7 @@ export function endDay(prev: Season): { season: Season; rows: DebriefRow[] } {
         s.pending.push({ id: post.id + "-ghost", kind: "ghosted", due: d + 2, company: post.company, savings: 0, hope: -10,
           text: `${post.company}: Seen ✓✓. No reply. There was never a job.` });
         note = "Ghost post. Nobody is reading these applications.";
-      } else { correct = true; hope = stamp === "skip" ? 2 : 1; note = "Ghost post skipped. Time saved."; }
+      } else { correct = true; hope = stamp === "skip" ? 2 : 1; note = stamp === "skip" ? "Ghost post skipped. Time saved." : "Ghost post. Skipping is enough, but fine."; }
     } else {
       if (stamp === "apply") {
         correct = true; s.stats.applied++;

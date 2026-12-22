@@ -1,5 +1,5 @@
 import { chatJSON, json, rateLimited } from "./_lib/llm.js";
-import { TELLS, TELL_TYPES, validatePost, type DayRequest, type DayResponse, type Post, type TellType } from "../shared/tells.js";
+import { TELLS, TELL_TYPES, fallbackTaunt, validatePost, type DayRequest, type DayResponse, type Post, type TellType } from "../shared/tells.js";
 import { deckDay, mulberry32, hashStr } from "../shared/deck.js";
 
 const catalog = TELL_TYPES.map((t) => `- ${t} [${TELLS[t].group}, field=${TELLS[t].field}]: ${TELLS[t].hint}`).join("\n");
@@ -57,6 +57,6 @@ Do not reuse these companies: ${avoid.join(", ") || "none"}.`;
     const used = new Set([...avoid, ...posts.map((p) => p.company + p.role)]);
     posts = [...posts, ...deckDay(rng, count - posts.length, body.missed || {}, used, `d${day}-deck${Math.floor(rng() * 1e6)}`)];
   }
-  const res: DayResponse = { taunt, posts: posts.slice(0, count), provider };
+  const res: DayResponse = { taunt: taunt || fallbackTaunt(body.missed || {}), posts: posts.slice(0, count), provider };
   return json(res);
 }
