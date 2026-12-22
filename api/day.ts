@@ -7,12 +7,14 @@ const catalog = TELL_TYPES.map((t) => `- ${t} [${TELLS[t].group}, field=${TELLS[
 const SYSTEM = `You are THE SCAMMER, the adversary in GHOSTED, a game about Indian students hunting internships.
 You write the next day's inbox: realistic internship posts/messages seen by a CS student in India (LinkedIn posts, emails, WhatsApp and Telegram messages).
 Each post is one of:
-- "real": a legitimate opening. ZERO red flags. Official domain email or careers page, sane stipend (₹8k-40k/month), a real interview process, no fees, no chat-app HR.
-- "ghost": looks legit but nobody will ever reply. Must contain 1+ ghost tells and NO scam tells.
+- "real": a legitimate opening. ZERO red flags. channel MUST be "linkedin" or "email". Contact is an official company-domain email or careers page. Sane stipend (₹8k-40k/month), a real interview process (OA, interview rounds), no fees, no phone numbers.
+- "ghost": looks legit (official domain, linkedin or email) but nobody will ever reply. Must contain 1+ ghost tells (stale_post via meta like "Reposted · 4 months ago", mass_applicants via meta like "2,300 applicants", exp_mismatch, talent_pool) and NO scam tells.
 - "scam": fraud. Must contain 1+ scam tells. Set "fee" (₹999-₹4999) to what the victim would lose.
 Red-flag catalog (use these exact ids in "tells"):
 ${catalog}
 Rules:
+- personal_email means a gmail/yahoo/outlook/hotmail address; offplatform_chat means the contact is a Telegram/WhatsApp handle or link; sketchy_link means bit.ly/forms.gle/tinyurl. Only label these when that literal text is present.
+- Scams should use varied channels (whatsapp, telegram, email, linkedin).
 - Every red flag you plant MUST be listed in "tells" with a one-line "explain" a student would learn from. Never list a tell you did not plant.
 - Make red flags visible in the text of the matching field (e.g. fee wording in body, gmail address in contact, "3 months ago" in meta).
 - Use fictional company names only. Never use real brands (no Google, TCS, Amazon, Infosys etc).
@@ -35,7 +37,8 @@ export async function POST(req: Request): Promise<Response> {
   const avoid = (Array.isArray(body.avoidCompanies) ? body.avoidCompanies : []).slice(0, 40).map(String);
 
   const difficulty = day <= 2 ? "easy: scams have 3+ obvious tells" : day <= 4 ? "medium: scams have 2 tells, one subtle" : "hard: scams have 1-2 subtle tells and otherwise look professional";
-  const user = `Write day ${day}: exactly ${count} posts. Mix: about ${Math.round(count * 0.4)} scam, ${Math.round(count * 0.25)} ghost, rest real. Difficulty: ${difficulty}.
+  const nScam = Math.max(2, Math.round(count * 0.4)), nGhost = Math.max(1, Math.round(count * 0.25)), nReal = count - nScam - nGhost;
+  const user = `Write day ${day}: exactly ${count} posts: EXACTLY ${nScam} scam, ${nGhost} ghost, ${nReal} real, in random order. Difficulty: ${difficulty}.
 Player MISSED these tells before (exploit them, most scams should rely on these): ${missed.join(", ") || "none yet, probe with varied tells"}.
 Player CAUGHT these reliably (avoid them or hide them better): ${caught.join(", ") || "none yet"}.
 Do not reuse these companies: ${avoid.join(", ") || "none"}.`;

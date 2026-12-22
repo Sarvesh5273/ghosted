@@ -98,6 +98,11 @@ export function validatePost(raw: any, id: string): Post | null {
   }
 
   const detected = detectTells(postText(p));
+  // Tells we can check mechanically must actually be present, or the label is dropped.
+  const CHECKABLE: TellType[] = ["personal_email", "offplatform_chat", "sketchy_link", "sensitive_info"];
+  for (let i = tells.length - 1; i >= 0; i--) {
+    if (CHECKABLE.includes(tells[i].type) && !detected.includes(tells[i].type)) { seen.delete(tells[i].type); tells.splice(i, 1); }
+  }
   const scamTells = tells.filter((t) => TELLS[t.type].group === "scam");
   const ghostTells = tells.filter((t) => TELLS[t.type].group === "ghost");
   const detectedScam = detected.filter((t) => TELLS[t].group === "scam");
@@ -105,6 +110,8 @@ export function validatePost(raw: any, id: string): Post | null {
   if (kind === "real") {
     // A "real" post that contains a fee, a gmail HR or a Telegram contact is mislabelled.
     if (detectedScam.length || tells.length) return null;
+    if (channel === "whatsapp" || channel === "telegram") return null; // real recruiters don't start on chat apps
+    if (/\+91|\b\d{10}\b/.test(p.contact)) return null;
   } else if (kind === "ghost") {
     if (!ghostTells.length || scamTells.length || detectedScam.length) return null;
   } else {
