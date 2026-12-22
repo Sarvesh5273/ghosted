@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, animate, motion } from "motion/react";
 import { TELLS, type DayResponse, type Field, type Stamp } from "../../shared/tells";
 import { deckDay, hashStr, mulberry32 } from "../../shared/deck";
 import {
@@ -10,6 +10,7 @@ import { fetchDay } from "../game/ai";
 import { sfx } from "../game/sfx";
 import { PostCard } from "./PostCard";
 import { EndCard } from "./EndCard";
+import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
 
 type Phase = "morning" | "play" | "debrief" | "end";
 const FIRST_TAUNT = "Day 1. I just want to see what you fall for.";
@@ -150,31 +151,34 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
         {phase === "play" && (
           <motion.div key={`p${season.day}`} className="screen play" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="desk">
-              <div className="hint">Click anything suspicious to 🚩 flag it, then stamp. <kbd>A</kbd> apply · <kbd>S</kbd> skip · <kbd>D</kbd> report</div>
+            <Scene day={season.day} maxDays={MAX_DAYS} danger={season.savings < 2500}>
+              <div className="scammer-bar"><span>🕵️ THE SCAMMER</span><p>{season.taunt}</p></div>
               <motion.div key={shake} className="card-zone" animate={shake ? { x: [0, -6, 5, -3, 0], y: [0, 3, -2, 0] } : {}} transition={{ duration: 0.25 }}>
                 <AnimatePresence mode="popLayout">
                   {current && (
                     <motion.div
                       key={current.id}
-                      initial={{ x: 260, opacity: 0, rotate: 4 }}
-                      animate={{ x: 0, opacity: 1, rotate: 0 }}
-                      exit={{ x: season.stamps[current.id] === "report" ? -500 : season.stamps[current.id] === "skip" ? 0 : 500, y: season.stamps[current.id] === "skip" ? 400 : 0, opacity: 0, rotate: -8 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                      className="device-wrap"
+                      initial={{ y: 40, opacity: 0, scale: 0.96 }}
+                      animate={{ y: 0, opacity: 1, scale: 1 }}
+                      exit={{ y: -30, opacity: 0, scale: 0.97 }}
+                      transition={{ type: "spring", stiffness: 320, damping: 28 }}
                     >
-                      <PostCard post={current} flags={season.flags[current.id] ?? []} onToggle={toggleFlag} stamp={anim?.id === current.id ? anim.stamp : null} />
+                      <Device channel={current.channel}>
+                        <PostCard post={current} flags={season.flags[current.id] ?? []} onToggle={toggleFlag} stamp={anim?.id === current.id ? anim.stamp : null} />
+                      </Device>
                     </motion.div>
                   )}
                 </AnimatePresence>
-                {remaining > 1 && <div className="stack-peek" style={{ ["--n" as any]: Math.min(remaining - 1, 3) }} />}
               </motion.div>
+              <div className="hint">Click anything sketchy to 🚩 flag it, then stamp. <kbd>A</kbd> apply · <kbd>S</kbd> skip · <kbd>D</kbd> report · {remaining} left</div>
               <div className="stamps">
                 <button className="stamp-btn apply" onClick={() => doStamp("apply")}><span>APPLY</span><kbd>A</kbd></button>
                 <button className="stamp-btn skip" onClick={() => doStamp("skip")}><span>SKIP</span><kbd>S</kbd></button>
                 <button className="stamp-btn report" onClick={() => doStamp("report")}><span>REPORT</span><kbd>D</kbd></button>
               </div>
-            </div>
-            <Feed feed={season.feed} />
+            </Scene>
+            <Feed feed={season.feed} season={season} />
           </motion.div>
         )}
 
@@ -202,17 +206,32 @@ function Hud({ season, timeLeft, total, remaining }: { season: S; timeLeft: numb
         <div className="lbl">{timeLeft === null ? "PLACEMENT SEASON" : `${timeLeft}s LEFT · ${remaining} IN INBOX`}</div>
         <div className="bar"><motion.i animate={{ scaleX: pct }} transition={{ ease: "linear", duration: 0.9 }} className={pct < 0.25 ? "low" : ""} /></div>
       </div>
-      <Meter label="SAVINGS" value={`₹${season.savings.toLocaleString("en-IN")}`} pct={season.savings / START_SAVINGS} color="var(--amber)" />
-      <Meter label="HOPE" value={`${season.hope}`} pct={season.hope / 100} color="var(--green)" />
+      <Meter label="SAVINGS" value={season.savings} fmt={(v) => `₹${Math.round(v).toLocaleString("en-IN")}`} pct={season.savings / START_SAVINGS} color="var(--amber)" />
+      <Meter label="HOPE" value={season.hope} fmt={(v) => `${Math.round(v)}`} pct={season.hope / 100} color="var(--green)" />
       <div className="hud-pipe"><div className="lbl">IN PROGRESS</div><div className="val">{pipeline}</div></div>
     </div>
   );
 }
 
-function Meter({ label, value, pct, color }: { label: string; value: string; pct: number; color: string }) {
+function useCountUp(value: number) {
+  const [shown, setShown] = useState(value);
+  const prev = useRef(value);
+  useEffect(() => {
+    const c = animate(prev.current, value, { duration: 0.9, ease: "easeOut", onUpdate: setShown });
+    prev.current = value;
+    return () => c.stop();
+  }, [value]);
+  return shown;
+}
+
+function Meter({ label, value, fmt, pct, color }: { label: string; value: number; fmt: (v: number) => string; pct: number; color: string }) {
+  const shown = useCountUp(value);
+  const [flash, setFlash] = useState(false);
+  const prev = useRef(value);
+  useEffect(() => { if (value < prev.current) { setFlash(true); setTimeout(() => setFlash(false), 700); } prev.current = value; }, [value]);
   return (
-    <div className="meter">
-      <div className="lbl">{label}<b>{value}</b></div>
+    <div className={`meter ${flash ? "drop" : ""}`}>
+      <div className="lbl">{label}<b>{fmt(shown)}</b></div>
       <div className="bar"><motion.i style={{ background: color }} animate={{ scaleX: Math.max(0, Math.min(1, pct)) }} transition={{ type: "spring", stiffness: 120, damping: 18 }} /></div>
     </div>
   );
@@ -220,9 +239,14 @@ function Meter({ label, value, pct, color }: { label: string; value: string; pct
 
 const NEWS_ICON: Record<News["kind"], string> = { scam_hit: "💸", ghosted: "👻", oa: "📝", interview: "🎤", offer: "🎉", rejected: "📭", daily: "🧾" };
 
-function Feed({ feed }: { feed: News[] }) {
+function Feed({ feed, season }: { feed: News[]; season: S }) {
+  const mood = moodOf(season.hope, season.savings);
   return (
     <aside className="feed">
+      <div className="you-card">
+        <Avatar hope={season.hope} savings={season.savings} />
+        <div><div className="feed-title">YOU</div><b>{mood.label}</b><small>Final-year CS · 0 offers</small></div>
+      </div>
       <div className="feed-title">NOTIFICATIONS</div>
       {feed.length === 0 && <div className="feed-empty">Nothing yet. Replies take a day or two, just like real life.</div>}
       {feed.slice(0, 8).map((n) => (
@@ -245,27 +269,42 @@ function Morning({ season, onGo }: { season: S; onGo: () => void }) {
   }, [season.day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const over = season.status !== "playing";
+  const shocked = season.morning.some((n) => n.kind === "scam_hit");
+  const mood = moodOf(season.hope, season.savings);
   return (
-    <div className="morning-inner">
-      <div className="eyebrow">{season.day === 1 ? `PLACEMENT SEASON · ${MAX_DAYS} DAYS TO LAND ONE OFFER` : `DAY ${season.day} · OVERNIGHT`}</div>
-      {season.day === 1 ? (
-        <h2>₹{START_SAVINGS.toLocaleString("en-IN")} in savings. Rent is due. Your batchmates are posting offers.<br /><em>Find one real internship before the season ends.</em></h2>
-      ) : (
-        <div className="overnight">
-          {season.morning.map((n, i) => (
-            <motion.div key={n.id} className={`news big news-${n.kind}`} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.18 }}>
-              <span>{NEWS_ICON[n.kind]}</span>
-              <p>{n.text}</p>
-              <div className="deltas">
-                {n.savings !== 0 && <b className="neg">−₹{Math.abs(n.savings).toLocaleString("en-IN")}</b>}
-                {n.hope !== 0 && <b className={n.hope > 0 ? "pos" : "neg"}>{n.hope > 0 ? "+" : "−"}{Math.abs(n.hope)} hope</b>}
-              </div>
-            </motion.div>
-          ))}
+    <div className="morning-wrap">
+      <div className="phone big-phone">
+        <div className="phone-status"><span>7:{String(10 + season.day * 3).padStart(2, "0")}</span><span className="notch" /><span>▮▮▮ 5G</span></div>
+        <div className="phone-screen lock-bg">
+          <LockScreen day={season.day}>
+            {season.day === 1 && season.morning.length === 0 && (
+              <motion.div className="notif" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+                <span>👨‍👩‍👦</span><p><b>Mom</b>Beta, Sharma ji's son got placed. What about you?</p>
+              </motion.div>
+            )}
+            {season.morning.map((n, i) => (
+              <motion.div key={n.id} className={`notif notif-${n.kind}`} initial={{ opacity: 0, y: -14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.25 + i * 0.25, type: "spring", stiffness: 400, damping: 26 }}>
+                <span>{NEWS_ICON[n.kind]}</span>
+                <p>{n.text}
+                  {(n.savings !== 0 || n.hope !== 0) && (
+                    <em className="deltas">
+                      {n.savings !== 0 && <b className="neg">−₹{Math.abs(n.savings).toLocaleString("en-IN")}</b>}
+                      {n.hope !== 0 && <b className={n.hope > 0 ? "pos" : "neg"}>{n.hope > 0 ? "+" : "−"}{Math.abs(n.hope)} hope</b>}
+                    </em>
+                  )}
+                </p>
+              </motion.div>
+            ))}
+          </LockScreen>
         </div>
-      )}
-      {!over && <Taunt text={season.taunt} />}
-      <button className="cta" onClick={onGo}>{over ? "See how your season ended" : season.day === 1 ? "Open inbox" : `Start day ${season.day}`} <kbd>↵</kbd></button>
+      </div>
+      <div className="morning-inner">
+        <div className="eyebrow">{season.day === 1 ? `PLACEMENT SEASON · ${MAX_DAYS} DAYS TO LAND ONE OFFER` : `DAY ${season.day} · GOOD MORNING`}</div>
+        <div className="you-row"><Avatar hope={season.hope} savings={season.savings} shocked={shocked} /><div><b>{mood.label}</b><small>₹{season.savings.toLocaleString("en-IN")} left · hope {season.hope}</small></div></div>
+        {season.day === 1 && <h2>₹{START_SAVINGS.toLocaleString("en-IN")} in savings. Rent is due. Your batchmates are posting offers.<br /><em>Land one real internship before the season ends.</em></h2>}
+        {!over && <Taunt text={season.taunt} />}
+        <button className="cta" onClick={onGo}>{over ? "See how your season ended" : season.day === 1 ? "Open inbox" : `Start day ${season.day}`} <kbd>↵</kbd></button>
+      </div>
     </div>
   );
 }

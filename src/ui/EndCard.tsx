@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { TELLS } from "../../shared/tells";
 import { worstHabit, type Season } from "../game/engine";
 import { seasonNumber } from "./Season";
+import { Confetti } from "./Scene";
 
 const HEAD = {
   won: { t: "OFFER LETTER", sub: "You survived placement season.", c: "won" },
@@ -32,6 +33,7 @@ export function EndCard({ season, onAgain, onExit, onScan }: { season: Season; o
 
   return (
     <div className="end">
+      {season.status === "won" && <Confetti />}
       <motion.div className={`end-card ${h.c}`} initial={{ scale: 0.9, opacity: 0, rotate: -2 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 18 }}>
         <div className="eyebrow">GHOSTED · {label.toUpperCase()}</div>
         <motion.div className={`end-stamp ${h.c}`} initial={{ scale: 3, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: -8 }} transition={{ delay: 0.25, type: "spring", stiffness: 500, damping: 20 }}>{h.t}</motion.div>
