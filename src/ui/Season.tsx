@@ -11,7 +11,7 @@ import { sfx } from "../game/sfx";
 import { PostCard } from "./PostCard";
 import { EndCard } from "./EndCard";
 import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
-import { LazyRoom as Room3D } from "./LazyRoom";
+import { useWorld } from "./World";
 import { StoryScene } from "./Story";
 import { CHAPTERS } from "../game/story";
 
@@ -49,6 +49,7 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
   useEffect(() => { closedDay.current = 0; setSeason(init); setPhase("story"); setRows([]); setNext(null); setTimeLeft(secondsForDay(1)); }, [init]);
 
+  useWorld({ dim: phase === "story" ? undefined : phase, day: Math.max(1, season.day), danger: season.savings < 2500 });
   const current = season.posts.find((p) => !season.stamps[p.id]) ?? null;
   const remaining = season.posts.filter((p) => !season.stamps[p.id]).length;
 
@@ -287,7 +288,6 @@ function Morning({ season, onGo }: { season: S; onGo: () => void }) {
   const mood = moodOf(season.hope, season.savings);
   return (
     <div className="morning-wrap">
-      <div className="room-bg"><Room3D day={season.day} danger={season.savings < 2500} /></div>
       <div className="phone big-phone">
         <div className="phone-status"><span>7:{String(10 + season.day * 3).padStart(2, "0")}</span><span className="notch" /><span>▮▮▮ 5G</span></div>
         <div className="phone-screen lock-bg">

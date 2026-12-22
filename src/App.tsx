@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { motion } from "motion/react";
 import { SeasonView, seasonNumber } from "./ui/Season";
 import { Scanner } from "./ui/Scanner";
 import { isMuted, setMuted } from "./game/sfx";
-import { LazyRoom as Room3D } from "./ui/LazyRoom";
+import { LazyRoom } from "./ui/LazyRoom";
+import { WorldCtx, useWorld, type WorldState } from "./ui/World";
 
 type View = { name: "home" } | { name: "season"; mode: "daily" | "endless"; key: number } | { name: "scan" };
 
@@ -11,21 +12,26 @@ export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
   const [muted, setM] = useState(isMuted());
   const play = (mode: "daily" | "endless") => setView({ name: "season", mode, key: Date.now() });
+  const [world, setWorld] = useState<WorldState>({ day: 1, danger: false, dim: "home" });
+  const setW = useCallback((p: Partial<WorldState>) => setWorld((w) => ({ ...w, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) })), []);
 
   return (
+    <WorldCtx.Provider value={setW}>
+    <div className="world" aria-hidden><LazyRoom day={world.day} danger={world.danger} /><div className={`world-dim dim-${world.dim}`} /></div>
     <div className="app">
       <button className="mute" onClick={() => { setMuted(!muted); setM(!muted); }} aria-label="Toggle sound">{muted ? "🔇" : "🔊"}</button>
       {view.name === "home" && <Home onPlay={play} onScan={() => setView({ name: "scan" })} />}
       {view.name === "season" && <SeasonView key={view.key} mode={view.mode} onExit={() => setView({ name: "home" })} onScan={() => setView({ name: "scan" })} />}
       {view.name === "scan" && <Scanner onBack={() => setView({ name: "home" })} onPlay={() => play("daily")} />}
     </div>
+    </WorldCtx.Provider>
   );
 }
 
 function Home({ onPlay, onScan }: { onPlay: (m: "daily" | "endless") => void; onScan: () => void }) {
+  useWorld({ dim: "home", day: 1, danger: false });
   return (
     <div className="home">
-      <div className="home-bg"><Room3D /></div>
       <motion.div className="home-hero" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <div className="eyebrow">A GAME ABOUT INTERNSHIP SEASON</div>
         <h1 className="logo-big">GHOSTED</h1>

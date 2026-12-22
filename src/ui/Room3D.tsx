@@ -228,6 +228,7 @@ export function Room3D({ day = 1, danger = false, className = "" }: { day?: numb
     document.addEventListener("visibilitychange", onVis);
     tick();
     el.dataset.ready = "1";
+    document.body.dataset.room3d = "1";
 
     return () => {
       running = false; cancelAnimationFrame(raf); ro.disconnect();

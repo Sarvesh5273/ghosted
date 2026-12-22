@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { NAMES, type Chapter, type Effect, type Line, type Who } from "../game/story";
 import { sfx } from "../game/sfx";
 import { Avatar } from "./Scene";
-import { LazyRoom } from "./LazyRoom";
+import { useWorld } from "./World";
 
 function Portrait({ who, hope, savings }: { who: Who; hope: number; savings: number }) {
   if (who === "you") return <Avatar hope={hope} savings={savings} />;
@@ -49,6 +49,7 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone }: Props) 
   const [i, setI] = useState(-1); // -1 = title card
   const [shown, setShown] = useState("");
   const [chosen, setChosen] = useState(false);
+  useWorld({ dim: i < 0 ? "debrief" : "story", day: chapter.day, danger: savings < 2500 });
   const line = i >= 0 ? lines[i] : null;
   const typing = line ? shown.length < line.text.length : false;
   const atChoice = !!chapter.choice && !chosen && i === lines.length - 1 && !typing;
@@ -94,7 +95,6 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone }: Props) 
 
   return (
     <div className="story" onClick={() => !atChoice && next()}>
-      <div className="room-bg story-bg"><LazyRoom day={chapter.day} danger={savings < 2500} /></div>
       <AnimatePresence>
         {i < 0 && (
           <motion.div className="chapter-card" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: -20 }}>
@@ -125,7 +125,7 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone }: Props) 
           </div>
         </div>
       )}
-      <button className="skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>Skip story ⏭</button>
+      <button className="story-skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>Skip story ⏭</button>
     </div>
   );
 }

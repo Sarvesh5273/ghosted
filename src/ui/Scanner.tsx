@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { TELLS, type ScanResponse } from "../../shared/tells";
 import { scanMessage } from "../game/ai";
 import { sfx } from "../game/sfx";
+import { useWorld } from "./World";
 
 const SAMPLES = [
   `Dear Candidate, Congratulations! Based on your profile on Naukri you have been selected for Work From Home Internship at Zentrix Global. Stipend Rs 35,000/month for 2-3 hrs daily. No interview required. To confirm your seat kindly pay Rs 1,999 registration fee via UPI within 2 hours. Contact HR Neha on Telegram @zentrix_hr_neha`,
@@ -39,6 +40,7 @@ function Highlighted({ text, quotes }: { text: string; quotes: string[] }) {
 }
 
 export function Scanner({ onBack, onPlay }: { onBack: () => void; onPlay: () => void }) {
+  useWorld({ dim: "scan" });
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<ScanResponse | null>(null);
