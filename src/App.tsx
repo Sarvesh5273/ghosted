@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { SeasonView, seasonNumber } from "./ui/Season";
 import { Scanner } from "./ui/Scanner";
 import { isMuted, setMuted } from "./game/sfx";
-import { Room3D } from "./ui/Room3D";
+import { LazyRoom as Room3D } from "./ui/LazyRoom";
 
 type View = { name: "home" } | { name: "season"; mode: "daily" | "endless"; key: number } | { name: "scan" };
 

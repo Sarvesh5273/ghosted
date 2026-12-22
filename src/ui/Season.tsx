@@ -11,7 +11,7 @@ import { sfx } from "../game/sfx";
 import { PostCard } from "./PostCard";
 import { EndCard } from "./EndCard";
 import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
-import { Room3D } from "./Room3D";
+import { LazyRoom as Room3D } from "./LazyRoom";
 
 type Phase = "morning" | "play" | "debrief" | "end";
 const FIRST_TAUNT = "Day 1. I just want to see what you fall for.";
