@@ -7,3 +7,11 @@ dist
 .env*
 
 *.tsbuildinfo
+
+# Demo video production files (not part of the app)
+demo/
+*.mp4
+*.mov
+*.wav
+*.zip
+*.srt
