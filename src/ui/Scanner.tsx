@@ -40,7 +40,7 @@ function Highlighted({ text, quotes }: { text: string; quotes: string[] }) {
 }
 
 export function Scanner({ onBack, onPlay }: { onBack: () => void; onPlay: () => void }) {
-  useWorld({ dim: "scan" });
+  useWorld({ dim: "scan", place: "room" });
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<ScanResponse | null>(null);

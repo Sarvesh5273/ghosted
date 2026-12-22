@@ -12,12 +12,12 @@ export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
   const [muted, setM] = useState(isMuted());
   const play = (mode: "daily" | "endless") => setView({ name: "season", mode, key: Date.now() });
-  const [world, setWorld] = useState<WorldState>({ day: 1, danger: false, dim: "home" });
+  const [world, setWorld] = useState<WorldState>({ day: 1, danger: false, dim: "home", place: "room" });
   const setW = useCallback((p: Partial<WorldState>) => setWorld((w) => ({ ...w, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) })), []);
 
   return (
     <WorldCtx.Provider value={setW}>
-    <div className="world" aria-hidden><LazyRoom day={world.day} danger={world.danger} /><div className={`world-dim dim-${world.dim}`} /></div>
+    <div className="world" aria-hidden><LazyRoom day={world.day} danger={world.danger} place={world.place} /><div className={`world-dim dim-${world.dim}`} /></div>
     <div className="app">
       <button className="mute" onClick={() => { setMuted(!muted); setM(!muted); }} aria-label="Toggle sound">{muted ? "🔇" : "🔊"}</button>
       {view.name === "home" && <Home onPlay={play} onScan={() => setView({ name: "scan" })} />}
@@ -29,7 +29,7 @@ export default function App() {
 }
 
 function Home({ onPlay, onScan }: { onPlay: (m: "daily" | "endless") => void; onScan: () => void }) {
-  useWorld({ dim: "home", day: 1, danger: false });
+  useWorld({ dim: "home", day: 1, danger: false, place: "room" });
   return (
     <div className="home">
       <motion.div className="home-hero" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>

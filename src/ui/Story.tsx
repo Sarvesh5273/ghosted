@@ -34,6 +34,23 @@ function Portrait({ who, hope, savings }: { who: Who; hope: number; savings: num
         <path d="M38 56 h24" stroke="#6ec6ff" strokeWidth="3" strokeLinecap="round" /><path d="M50 24 v-8" stroke="#4c8dff" strokeWidth="3" /><circle cx="50" cy="14" r="4" fill="#e5484d" />
         <path d="M26 100 q4 -24 24 -24 q20 0 24 24z" fill="#1d2a44" />
       </>)}
+      {who === "dad" && (<>
+        <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#f6f1e7" />
+        <ellipse cx="50" cy="52" rx="21" ry="24" fill="#c98a62" /><path d="M29 44 q2 -20 21 -20 q20 0 22 20 q-6 -8 -22 -8 q-15 0 -21 8z" fill="#8a8590" />
+        <circle cx="42" cy="50" r="2.6" fill="#1d1a22" /><circle cx="58" cy="50" r="2.6" fill="#1d1a22" /><path d="M38 60 q12 -6 24 0 q-12 4 -24 0z" fill="#3a3540" /><path d="M43 66 q7 4 14 0" stroke="#7a3b2e" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      </>)}
+      {who === "sir" && (<>
+        <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#e9e2d6" /><path d="M46 74 l4 14 l4 -14z" fill="#e5484d" />
+        <ellipse cx="50" cy="52" rx="21" ry="24" fill="#d9a074" /><path d="M29 48 q-1 -8 3 -12 M71 48 q1 -8 -3 -12" stroke="#3a3540" strokeWidth="4" fill="none" />
+        <rect x="35" y="45" width="12" height="9" rx="2" fill="none" stroke="#1d1a22" strokeWidth="2" /><rect x="53" y="45" width="12" height="9" rx="2" fill="none" stroke="#1d1a22" strokeWidth="2" />
+        <circle cx="41" cy="50" r="2" fill="#1d1a22" /><circle cx="59" cy="50" r="2" fill="#1d1a22" /><path d="M39 61 q11 -5 22 0 q-11 4 -22 0z" fill="#1d1a22" /><path d="M43 67 h14" stroke="#7a3b2e" strokeWidth="2.5" strokeLinecap="round" />
+      </>)}
+      {who === "senior" && (<>
+        <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#1d1a22" /><path d="M36 76 q14 10 28 0" stroke="#f5a524" strokeWidth="3" fill="none" />
+        <ellipse cx="50" cy="52" rx="21" ry="24" fill="#c98a62" /><path d="M28 48 q-2 -26 22 -26 q24 0 22 26 q-2 -16 -22 -16 q-18 0 -22 16z" fill="#1d1a22" />
+        <circle cx="42" cy="52" r="6.5" fill="none" stroke="#1d1a22" strokeWidth="2.2" /><circle cx="58" cy="52" r="6.5" fill="none" stroke="#1d1a22" strokeWidth="2.2" /><path d="M48.5 52 h3" stroke="#1d1a22" strokeWidth="2" />
+        <circle cx="42" cy="52" r="2.2" fill="#1d1a22" /><circle cx="58" cy="52" r="2.2" fill="#1d1a22" /><path d="M43 65 q7 4 14 -1" stroke="#7a3b2e" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      </>)}
       {who === "unknown" && (<>
         <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#1a1013" /><ellipse cx="50" cy="50" rx="21" ry="24" fill="#1a1013" />
         <text x="50" y="60" textAnchor="middle" fontSize="30" fontWeight="800" fill="#e5484d">?</text>
@@ -42,14 +59,14 @@ function Portrait({ who, hope, savings }: { who: Who; hope: number; savings: num
   );
 }
 
-interface Props { chapter: Chapter; hope: number; savings: number; onEffect: (e: Effect) => void; onDone: () => void }
+interface Props { chapter: Chapter; hope: number; savings: number; onEffect: (e: Effect) => void; onDone: () => void; onSkip?: () => void }
 
-export function StoryScene({ chapter, hope, savings, onEffect, onDone }: Props) {
+export function StoryScene({ chapter, hope, savings, onEffect, onDone, onSkip }: Props) {
   const [lines, setLines] = useState<Line[]>(chapter.lines);
   const [i, setI] = useState(-1); // -1 = title card
   const [shown, setShown] = useState("");
   const [chosen, setChosen] = useState(false);
-  useWorld({ dim: i < 0 ? "debrief" : "story", day: chapter.day, danger: savings < 2500 });
+  useWorld({ dim: i < 0 ? "debrief" : "story", day: Math.max(1, chapter.day), danger: savings < 2500, place: chapter.place ?? "room" });
   const line = i >= 0 ? lines[i] : null;
   const typing = line ? shown.length < line.text.length : false;
   const atChoice = !!chapter.choice && !chosen && i === lines.length - 1 && !typing;
@@ -98,7 +115,7 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone }: Props) 
       <AnimatePresence>
         {i < 0 && (
           <motion.div className="chapter-card" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: -20 }}>
-            <div className="eyebrow">CHAPTER {chapter.day} OF 7</div>
+            <div className="eyebrow">{chapter.eyebrow ?? `CHAPTER ${chapter.day} OF 7`}</div>
             <h1>{chapter.title}</h1>
           </motion.div>
         )}
@@ -125,7 +142,7 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone }: Props) 
           </div>
         </div>
       )}
-      <button className="story-skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>Skip story ⏭</button>
+      <button className="story-skip" onClick={(e) => { e.stopPropagation(); (onSkip ?? onDone)(); }}>Skip story ⏭</button>
     </div>
   );
 }

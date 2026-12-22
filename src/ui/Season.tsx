@@ -13,7 +13,8 @@ import { EndCard } from "./EndCard";
 import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
 import { useWorld } from "./World";
 import { StoryScene } from "./Story";
-import { CHAPTERS } from "../game/story";
+import { CHAPTERS, PROLOGUE, type Chapter } from "../game/story";
+let prologueSeen = false;
 
 type Phase = "story" | "morning" | "play" | "debrief" | "end";
 const chapterFor = (day: number) => CHAPTERS.find((c) => c.day === day);
@@ -40,6 +41,8 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
   const [season, setSeason] = useState<S>(init);
   const [phase, setPhase] = useState<Phase>("story");
+  const firstQueue = () => { const q = [...(prologueSeen ? [] : PROLOGUE), chapterFor(1)!]; prologueSeen = true; return q; };
+  const [queue, setQueue] = useState<Chapter[]>(firstQueue);
   const [rows, setRows] = useState<DebriefRow[]>([]);
   const [next, setNext] = useState<DayResponse | null>(null);
   const [anim, setAnim] = useState<{ id: string; stamp: Stamp } | null>(null);
@@ -47,9 +50,9 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
   const [shake, setShake] = useState(0);
   const closedDay = useRef(0);
 
-  useEffect(() => { closedDay.current = 0; setSeason(init); setPhase("story"); setRows([]); setNext(null); setTimeLeft(secondsForDay(1)); }, [init]);
+  useEffect(() => { closedDay.current = 0; setSeason(init); setPhase("story"); if (run > 0) setQueue([chapterFor(1)!]); setRows([]); setNext(null); setTimeLeft(secondsForDay(1)); }, [init]);
 
-  useWorld({ dim: phase === "story" ? undefined : phase, day: Math.max(1, season.day), danger: season.savings < 2500 });
+  useWorld({ dim: phase === "story" ? undefined : phase, day: Math.max(1, season.day), danger: season.savings < 2500, place: phase === "story" ? undefined : "room" });
   const current = season.posts.find((p) => !season.stamps[p.id]) ?? null;
   const remaining = season.posts.filter((p) => !season.stamps[p.id]).length;
 
@@ -118,7 +121,8 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
       if (!next) return;
       const ns = startDay(season, next.posts, next.taunt || "Tomorrow's inbox is ready. Good luck.");
       setSeason(ns);
-      setPhase(ns.status === "playing" && chapterFor(ns.day) ? "story" : "morning");
+      const ch = ns.status === "playing" ? chapterFor(ns.day) : undefined;
+      if (ch) { setQueue([ch]); setPhase("story"); } else setPhase("morning");
     }
   }, [phase, season, next]);
 
@@ -141,11 +145,12 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
   }, []);
 
   if (phase === "story") {
-    const ch = chapterFor(season.day);
+    const ch = queue[0];
     if (ch) return (
-      <StoryScene key={`ch${season.day}-${run}`} chapter={ch} hope={season.hope} savings={season.savings}
+      <StoryScene key={`${ch.id}-${run}`} chapter={ch} hope={season.hope} savings={season.savings}
+        onSkip={() => { setQueue([]); setPhase("morning"); }}
         onEffect={(e) => setSeason((s) => applyEffect(s, e, e.savings ? `Story: −₹${Math.abs(e.savings).toLocaleString("en-IN")}` : `Story: ${e.hope! > 0 ? "+" : "−"}${Math.abs(e.hope!)} hope`))}
-        onDone={() => setPhase("morning")} />
+        onDone={() => { const rest = queue.slice(1); setQueue(rest); if (!rest.length) setPhase("morning"); }} />
     );
   }
 
