@@ -340,9 +340,36 @@ textarea:focus { border-color: var(--muted); }
 .scene { background: #0e0b14; }
 .home { position: relative; }
 .home-bg { position: fixed; inset: 0; z-index: -1; }
-.home-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, #0e0b14aa 0%, #0e0b14ee 75%); }
+.home-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #0e0b1466 0%, #0e0b14cc 70%, #0e0b14f2 100%); }
 .home-bg .room3d { z-index: 0; }
 .room-bg { position: fixed; inset: 0; z-index: -1; }
 .room-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0e0b14f2 0%, #0e0b14d9 45%, #0e0b14b3 100%); }
 .morning-inner h2, .you-row { text-shadow: 0 2px 12px #000; }
 .room-bg .room3d { z-index: 0; }
+
+/* ===== Story (visual novel) ===== */
+.story { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; }
+.story-bg::after { background: linear-gradient(180deg, #0e0b1433 0%, #0e0b1455 45%, #0e0b14f0 100%) !important; }
+.chapter-card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #0e0b14d0; }
+.chapter-card h1 { font-family: var(--stamp); font-size: clamp(40px, 7vw, 84px); color: var(--paper); margin-top: 10px; text-shadow: 5px 5px 0 #e5484d55; }
+.vn { position: relative; max-width: 1100px; width: 100%; margin: 0 auto; padding: 0 24px 34px; }
+.vn-portrait { position: absolute; bottom: calc(100% - 18px); z-index: -1; }
+.vn-portrait.left { left: 30px; } .vn-portrait.right { right: 30px; }
+.vn-portrait .avatar { width: 150px; height: 150px; filter: drop-shadow(0 10px 30px #000c); }
+.vn-box { position: relative; background: #f6f1e7; color: var(--ink); border-radius: 18px; padding: 22px 26px 18px; min-height: 150px; box-shadow: 0 20px 60px #000c; }
+.vn-box.narrator { background: #17141dee; color: #e9e3f2; border: 1px solid var(--line); }
+.vn-box.ai { background: #e8f0ff; } .vn-box.unknown { background: #fbe9ea; }
+.vn-name { position: absolute; top: -16px; left: 22px; background: var(--ink); color: var(--paper); font-family: var(--display); font-weight: 700; font-size: 14px; padding: 5px 12px; border-radius: 8px; }
+.vn-box.you .vn-name { left: auto; right: 22px; background: #3b5bdb; }
+.vn-box p { margin: 6px 0 0; font-size: 21px; line-height: 1.5; font-family: var(--display); }
+.vn-box p.narr { font-style: italic; color: #cfc8da; font-family: Inter; font-size: 19px; }
+.vn-next { text-align: right; font-size: 12px; color: var(--ink2); margin-top: 8px; min-height: 16px; }
+.vn-box.narrator .vn-next { color: var(--muted); }
+.vn-choices { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.vn-prompt { font-size: 13.5px; color: var(--ink2); font-weight: 600; }
+.vn-choice { text-align: left; background: #fff; border: 2px solid #1d1b22; border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: 16px; color: var(--ink); transition: transform .08s, background .1s; }
+.vn-choice:hover { background: #1d1b22; color: var(--paper); transform: translateX(4px); }
+.vn-choice kbd { margin: 0 10px 0 0; }
+.skip { position: absolute; top: 18px; right: 18px; background: #0008; color: #ddd; border: 1px solid #ffffff22; border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+.epilogue { font-style: italic; color: var(--ink2); margin: -6px 0 14px; }
+@media (max-width: 900px) { .vn-portrait .avatar { width: 96px; height: 96px; } .vn-box p { font-size: 17px; } }

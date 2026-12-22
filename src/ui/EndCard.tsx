@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { TELLS } from "../../shared/tells";
+import { EPILOGUE } from "../game/story";
 import { worstHabit, type Season } from "../game/engine";
 import { seasonNumber } from "./Season";
 import { Confetti } from "./Scene";
@@ -46,6 +47,7 @@ export function EndCard({ season, onAgain, onExit, onScan }: { season: Season; o
           <div><b>₹{st.lost.toLocaleString("en-IN")}</b><span>lost to scams</span></div>
           <div><b>{st.flagsRight}</b><span>red flags spotted</span></div>
         </div>
+        <p className="epilogue">{EPILOGUE[season.status]}</p>
         <div className="end-note">🕵️ <b>Scammer's note:</b> "{note}"</div>
         <div className="end-actions">
           <button className="cta" onClick={onAgain}>One more season</button>

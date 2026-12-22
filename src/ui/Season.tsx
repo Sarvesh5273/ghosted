@@ -3,7 +3,7 @@ import { AnimatePresence, animate, motion } from "motion/react";
 import { TELLS, type DayResponse, type Field, type Stamp } from "../../shared/tells";
 import { deckDay, hashStr, mulberry32 } from "../../shared/deck";
 import {
-  MAX_DAYS, START_SAVINGS, endDay, finishSeason, newSeason, postsForDay, secondsForDay, startDay,
+  MAX_DAYS, START_SAVINGS, applyEffect, endDay, finishSeason, newSeason, postsForDay, secondsForDay, startDay,
   type DebriefRow, type News, type Season as S,
 } from "../game/engine";
 import { fetchDay } from "../game/ai";
@@ -12,8 +12,11 @@ import { PostCard } from "./PostCard";
 import { EndCard } from "./EndCard";
 import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
 import { LazyRoom as Room3D } from "./LazyRoom";
+import { StoryScene } from "./Story";
+import { CHAPTERS } from "../game/story";
 
-type Phase = "morning" | "play" | "debrief" | "end";
+type Phase = "story" | "morning" | "play" | "debrief" | "end";
+const chapterFor = (day: number) => CHAPTERS.find((c) => c.day === day);
 const FIRST_TAUNT = "Day 1. I just want to see what you fall for.";
 
 export function todaySeed() {
@@ -36,7 +39,7 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
   }, [mode, run]);
 
   const [season, setSeason] = useState<S>(init);
-  const [phase, setPhase] = useState<Phase>("morning");
+  const [phase, setPhase] = useState<Phase>("story");
   const [rows, setRows] = useState<DebriefRow[]>([]);
   const [next, setNext] = useState<DayResponse | null>(null);
   const [anim, setAnim] = useState<{ id: string; stamp: Stamp } | null>(null);
@@ -44,7 +47,7 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
   const [shake, setShake] = useState(0);
   const closedDay = useRef(0);
 
-  useEffect(() => { closedDay.current = 0; setSeason(init); setPhase("morning"); setRows([]); setNext(null); setTimeLeft(secondsForDay(1)); }, [init]);
+  useEffect(() => { closedDay.current = 0; setSeason(init); setPhase("story"); setRows([]); setNext(null); setTimeLeft(secondsForDay(1)); }, [init]);
 
   const current = season.posts.find((p) => !season.stamps[p.id]) ?? null;
   const remaining = season.posts.filter((p) => !season.stamps[p.id]).length;
@@ -112,8 +115,9 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
       if (season.status !== "playing") return setPhase("end");
       if (season.day >= MAX_DAYS) { setSeason(finishSeason(season)); return setPhase("end"); }
       if (!next) return;
-      setSeason(startDay(season, next.posts, next.taunt || "Tomorrow's inbox is ready. Good luck."));
-      setPhase("morning");
+      const ns = startDay(season, next.posts, next.taunt || "Tomorrow's inbox is ready. Good luck.");
+      setSeason(ns);
+      setPhase(ns.status === "playing" && chapterFor(ns.day) ? "story" : "morning");
     }
   }, [phase, season, next]);
 
@@ -134,6 +138,15 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
+
+  if (phase === "story") {
+    const ch = chapterFor(season.day);
+    if (ch) return (
+      <StoryScene key={`ch${season.day}-${run}`} chapter={ch} hope={season.hope} savings={season.savings}
+        onEffect={(e) => setSeason((s) => applyEffect(s, e, e.savings ? `Story: −₹${Math.abs(e.savings).toLocaleString("en-IN")}` : `Story: ${e.hope! > 0 ? "+" : "−"}${Math.abs(e.hope!)} hope`))}
+        onDone={() => setPhase("morning")} />
+    );
+  }
 
   if (phase === "end") {
     return <EndCard season={season} onAgain={() => setRun((r) => r + 1)} onExit={onExit} onScan={onScan} />;

@@ -172,3 +172,13 @@ export function worstHabit(s: Season): TellType | null {
   const e = Object.entries(s.missed) as [TellType, number][];
   return e.length ? e.sort((a, b) => b[1] - a[1])[0][0] : null;
 }
+
+/** Story choices change your meters right away. */
+export function applyEffect(prev: Season, e: { savings?: number; hope?: number }, label: string): Season {
+  const s: Season = { ...prev, stats: { ...prev.stats } };
+  if (e.savings) { s.savings = Math.max(0, s.savings + e.savings); if (e.savings < 0) s.stats.lost += -e.savings; }
+  if (e.hope) s.hope = clamp(s.hope + e.hope, 0, 100);
+  if (e.savings || e.hope) s.feed = [{ id: `story-${s.day}`, kind: e.savings && e.savings < 0 ? "scam_hit" : (e.hope ?? 0) >= 0 ? "oa" : "rejected", due: s.day, company: "", text: label, savings: e.savings ?? 0, hope: e.hope ?? 0 }, ...s.feed];
+  s.status = statusOf(s);
+  return s;
+}
