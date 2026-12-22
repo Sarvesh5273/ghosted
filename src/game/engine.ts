@@ -36,6 +36,9 @@ export interface Season {
   usedCompanies: string[];
   offer: { company: string; stipend: string } | null;
   status: Status;
+  skill: number;
+  network: number;
+  lifeFlags: string[];
 }
 
 const emptyStats = (): Stats => ({ applied: 0, ghosted: 0, scamsFell: 0, scamsDodged: 0, reportedReal: 0, realMissed: 0, oas: 0, interviews: 0, flagsRight: 0, flagsWrong: 0, lost: 0 });
@@ -44,6 +47,7 @@ export function newSeason(mode: Season["mode"], seed: number): Season {
   return {
     mode, seed, day: 0, savings: START_SAVINGS, hope: 100, posts: [], stamps: {}, flags: {}, pending: [], morning: [], feed: [],
     taunt: "", stats: emptyStats(), missed: {}, caught: {}, usedCompanies: [], offer: null, status: "playing",
+    skill: 20, network: 10, lifeFlags: [],
   };
 }
 
@@ -143,11 +147,12 @@ export function endDay(prev: Season): { season: Season; rows: DebriefRow[] } {
 
 function scheduleReal(s: Season, post: Post, rng: () => number) {
   const d = s.day;
-  if (rng() < 0.62) {
+  const boost = Math.min(0.2, s.skill * 0.002 + s.network * 0.001); // what you built in college pays off here
+  if (rng() < 0.62 + boost) {
     s.pending.push({ id: post.id + "-oa", kind: "oa", due: d + 1, company: post.company, savings: 0, hope: 6, text: `${post.company} sent you an online assessment. Cleared it.` });
-    if (rng() < 0.68) {
+    if (rng() < 0.68 + boost) {
       s.pending.push({ id: post.id + "-int", kind: "interview", due: d + 2, company: post.company, savings: 0, hope: 10, text: `${post.company} interview went well. Waiting on results...` });
-      if (rng() < 0.55) s.pending.push({ id: post.id + "-offer", kind: "offer", due: d + 3, company: post.company, savings: 0, hope: 30, stipend: post.stipend, text: `OFFER from ${post.company}! ${post.stipend}` });
+      if (rng() < 0.55 + boost) s.pending.push({ id: post.id + "-offer", kind: "offer", due: d + 3, company: post.company, savings: 0, hope: 30, stipend: post.stipend, text: `OFFER from ${post.company}! ${post.stipend}` });
       else s.pending.push({ id: post.id + "-rej", kind: "rejected", due: d + 3, company: post.company, savings: 0, hope: -8, text: `${post.company}: "We've decided to move forward with other candidates."` });
     } else {
       s.pending.push({ id: post.id + "-rej", kind: "rejected", due: d + 2, company: post.company, savings: 0, hope: -6, text: `${post.company}: rejected after the OA.` });
@@ -174,11 +179,16 @@ export function worstHabit(s: Season): TellType | null {
 }
 
 /** Story choices change your meters right away. */
-export function applyEffect(prev: Season, e: { savings?: number; hope?: number }, label: string): Season {
-  const s: Season = { ...prev, stats: { ...prev.stats } };
+export function applyEffect(prev: Season, e: { savings?: number; hope?: number; skill?: number; network?: number; flag?: string }, label: string): Season {
+  const s: Season = { ...prev, stats: { ...prev.stats }, lifeFlags: [...prev.lifeFlags] };
+  if (e.skill) s.skill = clamp(s.skill + e.skill, 0, 100);
+  if (e.network) s.network = clamp(s.network + e.network, 0, 100);
+  if (e.flag && !s.lifeFlags.includes(e.flag)) s.lifeFlags.push(e.flag);
   if (e.savings) { s.savings = Math.max(0, s.savings + e.savings); if (e.savings < 0) s.stats.lost += -e.savings; }
   if (e.hope) s.hope = clamp(s.hope + e.hope, 0, 100);
   if (e.savings || e.hope) s.feed = [{ id: `story-${s.day}-${s.feed.length}-${label.length}-${e.savings ?? 0}-${e.hope ?? 0}`, kind: e.savings && e.savings < 0 ? "scam_hit" : (e.hope ?? 0) >= 0 ? "oa" : "rejected", due: s.day, company: "", text: label, savings: e.savings ?? 0, hope: e.hope ?? 0 }, ...s.feed];
   s.status = statusOf(s);
   return s;
 }
+
+export const lifeOf = (s: Season) => ({ skill: s.skill, network: s.network, savings: s.savings, hope: s.hope, flags: s.lifeFlags, offerCompany: s.offer?.company });

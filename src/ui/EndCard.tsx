@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { TELLS } from "../../shared/tells";
-import { EPILOGUE } from "../game/story";
-import { worstHabit, type Season } from "../game/engine";
+import { EPILOGUE, lifeEnding } from "../game/story";
+import { lifeOf, worstHabit, type Season } from "../game/engine";
 import { seasonNumber } from "./Season";
 import { Confetti } from "./Scene";
 
@@ -17,6 +17,10 @@ const HEAD = {
 export function EndCard({ season, onAgain, onExit, onScan }: { season: Season; onAgain: () => void; onExit: () => void; onScan: () => void }) {
   const [copied, setCopied] = useState(false);
   const h = HEAD[season.status];
+  const life = lifeOf(season);
+  const ending = lifeEnding(life, season.status === "won");
+  const path = ["Kota", "CSE 2024", life.flags.includes("japanese") && "Japanese club", life.flags.includes("japan") && "Tokyo intern",
+    life.flags.includes("ppo_japan") && "Tokyo PPO", season.offer && `Offer: ${season.offer.company}`, life.flags.includes("fulltime") && "Full-time", "Graduated"].filter(Boolean) as string[];
   const habit = worstHabit(season);
   const note = habit ? `Still falls for: ${TELLS[habit].label.toLowerCase()}.` : "Didn't fall for a single trick. Annoying.";
   const st = season.stats;
@@ -26,6 +30,7 @@ export function EndCard({ season, onAgain, onExit, onScan }: { season: Season; o
     season.offer ? `🎉 Offer: ${season.offer.company} (${season.offer.stipend}) on day ${season.day}` : `💀 ${h.t}`,
     `📨 ${st.applied} applied · 👻 ${st.ghosted} ghosted · 🛡️ ${st.scamsDodged} scams dodged · 💸 ${st.scamsFell} fell for`,
     `🕵️ Scammer's note: "${note}"`,
+    `🧭 Life: ${ending.title}`,
   ];
   const share = async () => {
     const text = `${lines.join("\n")}\n${location.origin}`;
@@ -48,6 +53,9 @@ export function EndCard({ season, onAgain, onExit, onScan }: { season: Season; o
           <div><b>{st.flagsRight}</b><span>red flags spotted</span></div>
         </div>
         <p className="epilogue">{EPILOGUE[season.status]}</p>
+        <div className={`life-ending ${ending.tone}`}><small>WHERE YOUR CHOICES LED</small><b>{ending.title}</b><span>{ending.line}</span></div>
+        <div className="life-path">{path.map((p, i) => <span key={i}>{p}</span>)}</div>
+        <div className="life-final"><span>🧠 Skill {life.skill}</span><span>🤝 Network {life.network}</span></div>
         <div className="end-note">🕵️ <b>Scammer's note:</b> "{note}"</div>
         <div className="end-actions">
           <button className="cta" onClick={onAgain}>One more season</button>

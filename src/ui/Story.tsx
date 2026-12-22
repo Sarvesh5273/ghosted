@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { NAMES, type Chapter, type Effect, type Line, type Who } from "../game/story";
+import { NAMES, linesOf, type Chapter, type Effect, type Life, type Line, type Who } from "../game/story";
 import { sfx } from "../game/sfx";
 import { Avatar } from "./Scene";
 import { useWorld } from "./World";
@@ -51,6 +51,11 @@ function Portrait({ who, hope, savings }: { who: Who; hope: number; savings: num
         <circle cx="42" cy="52" r="6.5" fill="none" stroke="#1d1a22" strokeWidth="2.2" /><circle cx="58" cy="52" r="6.5" fill="none" stroke="#1d1a22" strokeWidth="2.2" /><path d="M48.5 52 h3" stroke="#1d1a22" strokeWidth="2" />
         <circle cx="42" cy="52" r="2.2" fill="#1d1a22" /><circle cx="58" cy="52" r="2.2" fill="#1d1a22" /><path d="M43 65 q7 4 14 -1" stroke="#7a3b2e" strokeWidth="2.5" fill="none" strokeLinecap="round" />
       </>)}
+      {who === "tanaka" && (<>
+        <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#2b2f3a" /><path d="M44 74 h12 l-6 26z" fill="#f6f1e7" /><path d="M48 76 h4 l-2 18z" fill="#3b5bdb" />
+        <ellipse cx="50" cy="52" rx="20" ry="24" fill="#f0c9a0" /><path d="M29 46 q0 -24 21 -24 q22 0 21 24 q-2 -10 -14 -12 q-10 6 -28 12z" fill="#15131a" />
+        <path d="M38 52 q4 -3 8 0 M54 52 q4 -3 8 0" stroke="#1d1a22" strokeWidth="2.6" fill="none" strokeLinecap="round" /><path d="M42 64 q8 6 16 0" stroke="#7a3b2e" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      </>)}
       {who === "unknown" && (<>
         <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#1a1013" /><ellipse cx="50" cy="50" rx="21" ry="24" fill="#1a1013" />
         <text x="50" y="60" textAnchor="middle" fontSize="30" fontWeight="800" fill="#e5484d">?</text>
@@ -59,14 +64,15 @@ function Portrait({ who, hope, savings }: { who: Who; hope: number; savings: num
   );
 }
 
-interface Props { chapter: Chapter; hope: number; savings: number; onEffect: (e: Effect) => void; onDone: () => void; onSkip?: () => void }
+interface Props { chapter: Chapter; life: Life; onEffect: (e: Effect) => void; onDone: () => void; onSkip?: () => void }
 
-export function StoryScene({ chapter, hope, savings, onEffect, onDone, onSkip }: Props) {
-  const [lines, setLines] = useState<Line[]>(chapter.lines);
+export function StoryScene({ chapter, life, onEffect, onDone, onSkip }: Props) {
+  const { hope, savings } = life;
+  const [lines, setLines] = useState<Line[]>(() => linesOf(chapter, life));
   const [i, setI] = useState(-1); // -1 = title card
   const [shown, setShown] = useState("");
   const [chosen, setChosen] = useState(false);
-  useWorld({ dim: i < 0 ? "debrief" : "story", day: Math.max(1, chapter.day), danger: savings < 2500, place: chapter.place ?? "room" });
+  useWorld({ dim: i < 0 ? "debrief" : "story", day: Math.max(1, chapter.day), danger: savings < 2500, place: (chapter.place ?? "room") as any });
   const line = i >= 0 ? lines[i] : null;
   const typing = line ? shown.length < line.text.length : false;
   const atChoice = !!chapter.choice && !chosen && i === lines.length - 1 && !typing;
@@ -92,18 +98,25 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone, onSkip }:
     const opt = chapter.choice?.options[k];
     if (!opt || chosen) return;
     setChosen(true);
-    onEffect(opt.effect);
-    (opt.effect.hope ?? 0) >= 0 && !opt.effect.savings ? sfx.good() : sfx.bad();
-    setLines((l) => [...l, ...opt.reply]);
+    let effect: Effect = opt.effect ?? {}, reply: Line[] = opt.reply ?? [];
+    if (opt.check) {
+      const chance = opt.check.chance(life);
+      const ok = Math.random() * 100 < chance;
+      const out = ok ? opt.check.success : opt.check.fail;
+      effect = out.effect; reply = [{ who: "narrator", text: `🎲 ${opt.check.stat} check · ${chance}% · ${ok ? "SUCCESS" : "FAILED"}` }, ...out.reply];
+      ok ? sfx.offer() : sfx.bad();
+    } else (effect.hope ?? 0) >= 0 && !(effect.savings && effect.savings < 0) ? sfx.good() : sfx.bad();
+    onEffect(effect);
+    setLines((l) => [...l, ...reply]);
     setI(lines.length);
-  }, [chapter.choice, chosen, onEffect, lines.length]);
+  }, [chapter.choice, chosen, onEffect, lines.length, life]);
 
   const ref = useRef({ next, choose, atChoice });
   ref.current = { next, choose, atChoice };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { next, choose, atChoice } = ref.current;
-      if (atChoice && (e.key === "1" || e.key === "2")) choose(+e.key - 1);
+      if (atChoice && ["1", "2", "3"].includes(e.key)) choose(+e.key - 1);
       else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopImmediatePropagation(); next(); }
     };
     addEventListener("keydown", onKey, true);
@@ -133,7 +146,10 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone, onSkip }:
               <div className="vn-choices">
                 <div className="vn-prompt">{chapter.choice!.prompt}</div>
                 {chapter.choice!.options.map((o, k) => (
-                  <button key={k} className="vn-choice" onClick={(e) => { e.stopPropagation(); choose(k); }}><kbd>{k + 1}</kbd>{o.label}</button>
+                  <button key={k} className="vn-choice" onClick={(e) => { e.stopPropagation(); choose(k); }}>
+                    <kbd>{k + 1}</kbd>{o.label}
+                    {o.check && <span className="odds">🎲 {o.check.stat} · {o.check.chance(life)}%</span>}
+                  </button>
                 ))}
               </div>
             ) : (
@@ -142,6 +158,11 @@ export function StoryScene({ chapter, hope, savings, onEffect, onDone, onSkip }:
           </div>
         </div>
       )}
+      <div className="life-stats">
+        <span>🧠 Skill <b>{life.skill}</b></span><span>🤝 Network <b>{life.network}</b></span>
+        <span>₹ <b>{life.savings.toLocaleString("en-IN")}</b></span><span>❤️ Hope <b>{life.hope}</b></span>
+        {life.flags.includes("japanese") && <span>🇯🇵 N5</span>}
+      </div>
       <button className="story-skip" onClick={(e) => { e.stopPropagation(); (onSkip ?? onDone)(); }}>Skip story ⏭</button>
     </div>
   );

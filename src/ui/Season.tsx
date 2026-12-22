@@ -3,7 +3,7 @@ import { AnimatePresence, animate, motion } from "motion/react";
 import { TELLS, type DayResponse, type Field, type Stamp } from "../../shared/tells";
 import { deckDay, hashStr, mulberry32 } from "../../shared/deck";
 import {
-  MAX_DAYS, START_SAVINGS, applyEffect, endDay, finishSeason, newSeason, postsForDay, secondsForDay, startDay,
+  MAX_DAYS, START_SAVINGS, applyEffect, endDay, lifeOf, finishSeason, newSeason, postsForDay, secondsForDay, startDay,
   type DebriefRow, type News, type Season as S,
 } from "../game/engine";
 import { fetchDay } from "../game/ai";
@@ -13,7 +13,7 @@ import { EndCard } from "./EndCard";
 import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
 import { useWorld } from "./World";
 import { StoryScene } from "./Story";
-import { CHAPTERS, PROLOGUE, type Chapter } from "../game/story";
+import { AFTER, CHAPTERS, JAPAN, PROLOGUE, type Chapter } from "../game/story";
 let prologueSeen = false;
 
 type Phase = "story" | "morning" | "play" | "debrief" | "end";
@@ -41,8 +41,9 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
   const [season, setSeason] = useState<S>(init);
   const [phase, setPhase] = useState<Phase>("story");
-  const firstQueue = () => { const q = [...(prologueSeen ? [] : PROLOGUE), chapterFor(1)!]; prologueSeen = true; return q; };
+  const firstQueue = () => { const q = [...(prologueSeen ? [] : [...PROLOGUE, ...JAPAN]), chapterFor(1)!]; prologueSeen = true; return q; };
   const [queue, setQueue] = useState<Chapter[]>(firstQueue);
+  const [afterStory, setAfterStory] = useState<"morning" | "end">("morning");
   const [rows, setRows] = useState<DebriefRow[]>([]);
   const [next, setNext] = useState<DayResponse | null>(null);
   const [anim, setAnim] = useState<{ id: string; stamp: Stamp } | null>(null);
@@ -111,18 +112,19 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
   const advance = useCallback(() => {
     if (phase === "morning") {
-      if (season.status !== "playing") return setPhase("end");
+      if (season.status !== "playing") { setQueue(AFTER); setAfterStory("end"); return setPhase("story"); }
       setTimeLeft(secondsForDay(season.day));
       setPhase("play");
       sfx.slide();
     } else if (phase === "debrief") {
-      if (season.status !== "playing") return setPhase("end");
-      if (season.day >= MAX_DAYS) { setSeason(finishSeason(season)); return setPhase("end"); }
+      const toLife = (s2: S) => { setSeason(s2); setQueue(AFTER); setAfterStory("end"); setPhase("story"); };
+      if (season.status !== "playing") return toLife(season);
+      if (season.day >= MAX_DAYS) return toLife(finishSeason(season));
       if (!next) return;
       const ns = startDay(season, next.posts, next.taunt || "Tomorrow's inbox is ready. Good luck.");
       setSeason(ns);
       const ch = ns.status === "playing" ? chapterFor(ns.day) : undefined;
-      if (ch) { setQueue([ch]); setPhase("story"); } else setPhase("morning");
+      if (ch) { setQueue([ch]); setAfterStory("morning"); setPhase("story"); } else setPhase("morning");
     }
   }, [phase, season, next]);
 
@@ -145,12 +147,14 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
   }, []);
 
   if (phase === "story") {
-    const ch = queue[0];
-    if (ch) return (
-      <StoryScene key={`${ch.id}-${run}`} chapter={ch} hope={season.hope} savings={season.savings}
-        onSkip={() => { setQueue([]); setPhase("morning"); }}
+    const life = lifeOf(season);
+    const ch = queue.find((c) => !c.requires || c.requires(life));
+    if (!ch) { queueMicrotask(() => setPhase(afterStory)); return null; }
+    return (
+      <StoryScene key={`${ch.id}-${run}`} chapter={ch} life={life}
+        onSkip={() => { setQueue([]); setPhase(afterStory); }}
         onEffect={(e) => setSeason((s) => applyEffect(s, e, e.savings ? `Story: −₹${Math.abs(e.savings).toLocaleString("en-IN")}` : `Story: ${e.hope! > 0 ? "+" : "−"}${Math.abs(e.hope!)} hope`))}
-        onDone={() => { const rest = queue.slice(1); setQueue(rest); if (!rest.length) setPhase("morning"); }} />
+        onDone={() => { const rest = queue.slice(queue.indexOf(ch) + 1); setQueue(rest); if (!rest.length) setPhase(afterStory); }} />
     );
   }
 

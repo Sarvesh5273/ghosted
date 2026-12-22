@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect } from "react";
 
 export type Dim = "home" | "story" | "morning" | "play" | "debrief" | "end" | "scan";
-export type PlaceName = "room" | "coaching" | "campus" | "canteen" | "hackathon";
+export type PlaceName = "room" | "coaching" | "campus" | "canteen" | "hackathon" | "tokyo" | "office";
 export interface WorldState { day: number; danger: boolean; dim: Dim; place: PlaceName }
 export const WorldCtx = createContext<(p: Partial<WorldState>) => void>(() => {});
 

@@ -428,3 +428,20 @@ body[data-room3d="1"] .scene { background: transparent; border-color: transparen
 .scanner-head .eyebrow, .scanner-head .muted { color: var(--ink2); } .scanner-head .link-btn { color: var(--ink2); }
 .end { background: transparent; }
 .home-hero .tag { text-shadow: 0 2px 14px #000; }
+.vn-choice .odds { float: right; font-size: 12.5px; font-weight: 700; background: #f5a52433; color: #8a5200; padding: 3px 8px; border-radius: 6px; margin-top: 1px; }
+.vn-choice:hover .odds { background: #f5a524; color: #1d1b22; }
+.life-stats { position: absolute; top: 18px; left: 18px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 2; }
+.life-stats span { background: #0e0b14cc; border: 1px solid #ffffff1f; color: #e9e3f2; border-radius: 10px; padding: 6px 10px; font-size: 13px; backdrop-filter: blur(6px); }
+.life-stats b { color: #fff; margin-left: 3px; }
+.life-ending { background: #1d1b22; color: #f3eef8; border-radius: 14px; padding: 12px 16px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 2px; }
+.life-ending small { font-size: 11px; letter-spacing: 2px; color: #a59fb3; font-weight: 700; }
+.life-ending b { font-family: var(--stamp); font-size: 24px; color: #f5a524; } .life-ending.lost b { color: #ff8a8d; }
+.life-ending span { font-size: 14.5px; }
+.life-path { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+.life-path span { font-size: 12px; font-weight: 700; background: #ece6da; border-radius: 999px; padding: 4px 10px; }
+.life-path span + span::before { content: "→ "; color: #a59fb3; }
+.life-final { display: flex; gap: 10px; justify-content: center; font-size: 13px; color: var(--ink2); margin-bottom: 14px; }
+.end { align-items: start; }
+.end-card { padding: 22px 28px; }
+.end-stamp { font-size: 36px; margin: 10px 0 4px; }
+.end-stats b { font-size: 20px; } .end-stats div { padding: 7px; }

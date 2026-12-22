@@ -6,7 +6,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 // The places a student passes through before final year. All procedural, no model files.
-export type Place = "coaching" | "campus" | "canteen" | "hackathon";
+export type Place = "coaching" | "campus" | "canteen" | "hackathon" | "tokyo" | "office";
 
 function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d")!);
@@ -189,7 +189,87 @@ function hackathon(scene: THREE.Scene): Built {
   return { cam: new THREE.Vector3(0, 2.0, 3.6), look: new THREE.Vector3(0, 1.4, -5), update: (t) => { laptops.forEach((s, i) => ((s.material as THREE.MeshBasicMaterial).color.offsetHSL(Math.sin(t * 2 + i) * 0.0008, 0, 0))); lights.forEach((b, i) => b.scale.setScalar(0.8 + Math.sin(t * 3 + i) * 0.3)); } };
 }
 
-const BUILDERS: Record<Place, (s: THREE.Scene) => Built> = { coaching, campus, canteen, hackathon };
+function sign(text: string, bg: string, fg: string, w = 256, h = 512, vertical = true) {
+  return tex(w, h, (c) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = fg; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = fg; c.textAlign = "center"; c.font = `bold ${vertical ? 86 : 70}px sans-serif`;
+    if (vertical) [...text].forEach((ch, i) => c.fillText(ch, w / 2, 110 + i * 100)); else c.fillText(text, w / 2, h / 2 + 24);
+  });
+}
+
+function tokyo(scene: THREE.Scene): Built {
+  const { std, box, plane, glow, person } = kit(scene);
+  scene.background = new THREE.Color(0x0a0a18); scene.fog = new THREE.Fog(0x140c24, 8, 34);
+  plane(14, 80, std({ color: 0x1a1a22, roughness: 0.25, metalness: 0.5 }), 0, 0, -20, 0, -Math.PI / 2);
+  plane(2.2, 80, std({ color: 0x2a2a33, roughness: 0.6 }), -4.4, 0.02, -20, 0, -Math.PI / 2);
+  plane(2.2, 80, std({ color: 0x2a2a33, roughness: 0.6 }), 4.4, 0.02, -20, 0, -Math.PI / 2);
+  const signs: [string, string, string][] = [["ラーメン", "#e5484d", "#fff"], ["カラオケ", "#7c4dff", "#fff"], ["コンビニ", "#30c27a", "#fff"], ["寿司", "#f5a524", "#1d1b22"], ["居酒屋", "#e5484d", "#ffe066"], ["ゲーム", "#4c8dff", "#fff"]];
+  const r = rnd(9); const glowSigns: THREE.Mesh[] = [];
+  for (let i = 0; i < 10; i++) for (const side of [-1, 1]) {
+    const z = -4 - i * 4.2, h = 6 + r() * 8, x = side * (7.5 + r() * 1.5);
+    box(4, h, 3.8, std({ color: [0x22202e, 0x2a2436, 0x1d2230][i % 3] }), x, h / 2, z);
+    for (let k = 0; k < 6; k++) box(0.5, 0.35, 0.05, std({ color: 0x111, emissive: r() < 0.5 ? 0xffd28a : 0x8fd3ff, emissiveIntensity: r() < 0.55 ? 0.9 : 0 }), x - side * 2.02, 1.8 + k * 1.1, z - 1 + (k % 3) * 0.9).rotation.y = Math.PI / 2;
+    const [t, bg, fg] = signs[(i + (side > 0 ? 3 : 0)) % signs.length];
+    const m = new THREE.MeshBasicMaterial({ map: sign(t, bg, fg) });
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.8 * (t.length / 4 + 0.2)), m);
+    sg.position.set(x - side * 2.1, 3.4, z + 1.2); sg.rotation.y = -side * Math.PI / 2; scene.add(sg); glowSigns.push(sg);
+  }
+  // Konbini storefront + vending machines
+  const store = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.0), new THREE.MeshBasicMaterial({ map: sign("CONBINI 24h", "#f6f1e7", "#30a060", 512, 128, false) }));
+  store.position.set(-5.45, 3.0, -6); store.rotation.y = Math.PI / 2; scene.add(store);
+  box(0.05, 2.2, 3.4, glow(0x8a8270), -5.5, 1.2, -6);
+  for (const z of [-9, -9.9, -13]) { box(0.8, 1.9, 0.7, std({ color: 0xe9e9f2, emissive: 0x9fd0ff, emissiveIntensity: 0.6 }), 5.2, 0.95, z); }
+  // Lanterns
+  const lanterns: THREE.Mesh[] = [];
+  for (let i = 0; i < 12; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), glow(0xff5a3c)); l.scale.y = 1.3; l.position.set(i % 2 ? 4 : -4, 3.0, -3 - i * 2.6); scene.add(l); lanterns.push(l); }
+  const keyL = new THREE.PointLight(0xff7ab0, 10, 20, 1.3); keyL.position.set(0, 5, -8); scene.add(keyL);
+  const keyB = new THREE.PointLight(0x6ab0ff, 8, 20, 1.3); keyB.position.set(0, 4, -20); scene.add(keyB);
+  scene.add(new THREE.HemisphereLight(0x6a5aa0, 0x0a0a10, 0.5));
+  const walkers = [person(-3.8, -6, 0x2b2f3a, Math.PI), person(3.6, -10, 0xf6f1e7), person(-3.2, -14, 0x1d1a22, Math.PI), person(4.0, -17, 0x9b7bff)];
+  const you = person(0, -3, 0x3b5bdb, Math.PI);
+  return { cam: new THREE.Vector3(0, 1.9, 3.5), look: new THREE.Vector3(0, 2.2, -20), update: (t) => {
+    walkers.forEach((w, i) => { w.position.z = -5 - i * 4 + Math.sin(t * 0.4 + i) * 1.5; });
+    you.position.y = Math.abs(Math.sin(t * 4)) * 0.03;
+    lanterns.forEach((l, i) => l.scale.setScalar(1 + Math.sin(t * 2 + i) * 0.05));
+    glowSigns.forEach((g, i) => (g.visible = !(i === 3 && Math.sin(t * 9) > 0.92)));
+  } };
+}
+
+function office(scene: THREE.Scene): Built {
+  const { std, box, plane, glow, person } = kit(scene);
+  scene.background = new THREE.Color(0x0c1020); scene.fog = new THREE.Fog(0x0c1020, 8, 22);
+  plane(20, 20, std({ color: 0x8a8f99, roughness: 0.5 }), 0, 0, 0, 0, -Math.PI / 2);
+  plane(20, 20, std({ color: 0xe9ecf2 }), 0, 3.6, 0, 0, Math.PI / 2);
+  const city = tex(1024, 400, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, "#3a4f8a"); g.addColorStop(1, "#f2a07a"); c.fillStyle = g; c.fillRect(0, 0, 1024, 400);
+    const r = rnd(4); let x = 0; while (x < 1024) { const w = 30 + r() * 70, h = 80 + r() * 260; c.fillStyle = `hsl(225,25%,${15 + r() * 12}%)`; c.fillRect(x, 400 - h, w, h); x += w + 3; }
+    c.fillStyle = "#e5484d"; c.fillRect(700, 60, 6, 340); c.beginPath(); c.moveTo(680, 100); c.lineTo(726, 100); c.lineTo(703, 20); c.fill();
+  });
+  plane(14, 3.4, new THREE.MeshBasicMaterial({ map: city }), 0, 1.9, -6);
+  for (let i = -3; i <= 3; i++) box(0.08, 3.6, 0.1, std({ color: 0x2a2e3a }), i * 2, 1.8, -5.95);
+  const signTex = tex(600, 140, (c) => { c.fillStyle = "#fff"; c.fillRect(0, 0, 600, 140); c.fillStyle = "#e5484d"; c.font = "bold 64px sans-serif"; c.textAlign = "center"; c.fillText("SAKURA SYSTEMS", 300, 92); });
+  plane(3, 0.7, new THREE.MeshBasicMaterial({ map: signTex }), -5.5, 2.6, -2, Math.PI / 2);
+  const monitors: THREE.Mesh[] = [];
+  for (let r2 = 0; r2 < 3; r2++) for (const x of [-2.4, 0, 2.4]) {
+    const z = -3.8 + r2 * 1.7;
+    box(2.0, 0.05, 0.85, std({ color: 0xf2f2f2, roughness: 0.4 }), x, 0.74, z);
+    for (const dx of [-0.5, 0.5]) {
+      box(0.5, 0.32, 0.03, std({ color: 0x111 }), x + dx, 1.1, z - 0.25);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), glow([0x5a8cff, 0x30c27a, 0xf6f1e7][(r2 + Math.round(x)) % 3 < 0 ? 0 : (r2 + Math.round(x) + 6) % 3]));
+      scr.position.set(x + dx, 1.1, z - 0.23); scene.add(scr); monitors.push(scr);
+      if (!(r2 === 2 && x === 0)) person(x + dx, z + 0.35, [0x2b2f3a, 0xf6f1e7, 0x1d1a22][(r2 + 3) % 3], Math.PI);
+    }
+  }
+  const you = person(0.5, 0.0, 0x3b5bdb, Math.PI);
+  for (const x of [-3, 0, 3]) box(1.6, 0.04, 0.3, glow(0xf8fbff), x, 3.55, -2);
+  const l1 = new THREE.PointLight(0xf4f7ff, 9, 14, 1.3); l1.position.set(0, 3.3, -2); l1.castShadow = true; scene.add(l1);
+  scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x404040, 0.7));
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.5, 16), std({ color: 0xf6f1e7 })); pot.position.set(4.2, 0.25, -4); scene.add(pot);
+  for (let i = 0; i < 6; i++) { const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 0), std({ color: 0x3f8a4a, flatShading: true })); leaf.position.set(4.2 + Math.sin(i) * 0.25, 0.8 + (i % 3) * 0.25, -4 + Math.cos(i * 2) * 0.2); scene.add(leaf); }
+  return { cam: new THREE.Vector3(0, 1.85, 3.2), look: new THREE.Vector3(0, 1.4, -6), update: (t) => { you.rotation.y = Math.PI + Math.sin(t * 0.6) * 0.2; } };
+}
+
+const BUILDERS: Record<Place, (s: THREE.Scene) => Built> = { coaching, campus, canteen, hackathon, tokyo, office };
 
 export function Place3D({ place }: { place: Place }) {
   const host = useRef<HTMLDivElement>(null);
