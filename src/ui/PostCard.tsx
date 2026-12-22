@@ -83,6 +83,7 @@ export function PostCard({ post, flags, onToggle, stamp, reveal, compact }: Prop
         {post.channel === "linkedin" && <div className="row apply-via"><span className="lbl">Apply</span>{F({ f: "contact", children: <>{post.contact}</> })}</div>}
       </div>
 
+      {post.source === "ai" && !compact && <div className="ai-badge">✦ written by the Scammer AI · could be real, could be bait</div>}
       {stamp && (
         <motion.div
           className={`stamp stamp-${stamp}`}
