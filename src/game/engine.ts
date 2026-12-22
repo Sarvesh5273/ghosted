@@ -178,7 +178,7 @@ export function applyEffect(prev: Season, e: { savings?: number; hope?: number }
   const s: Season = { ...prev, stats: { ...prev.stats } };
   if (e.savings) { s.savings = Math.max(0, s.savings + e.savings); if (e.savings < 0) s.stats.lost += -e.savings; }
   if (e.hope) s.hope = clamp(s.hope + e.hope, 0, 100);
-  if (e.savings || e.hope) s.feed = [{ id: `story-${s.day}`, kind: e.savings && e.savings < 0 ? "scam_hit" : (e.hope ?? 0) >= 0 ? "oa" : "rejected", due: s.day, company: "", text: label, savings: e.savings ?? 0, hope: e.hope ?? 0 }, ...s.feed];
+  if (e.savings || e.hope) s.feed = [{ id: `story-${s.day}-${s.feed.length}-${label.length}-${e.savings ?? 0}-${e.hope ?? 0}`, kind: e.savings && e.savings < 0 ? "scam_hit" : (e.hope ?? 0) >= 0 ? "oa" : "rejected", due: s.day, company: "", text: label, savings: e.savings ?? 0, hope: e.hope ?? 0 }, ...s.feed];
   s.status = statusOf(s);
   return s;
 }
