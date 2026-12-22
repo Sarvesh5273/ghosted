@@ -331,3 +331,18 @@ textarea:focus { border-color: var(--muted); }
 }
 .ai-badge { margin-top: 12px; font-size: 11.5px; color: #8a63ff; font-weight: 600; letter-spacing: .3px; }
 .post-whatsapp .ai-badge, .post-telegram .ai-badge { color: #b9a2ff; }
+
+/* ===== 3D room ===== */
+.room3d { position: absolute; inset: 0; z-index: -4; }
+.room3d canvas { width: 100% !important; height: 100% !important; display: block; }
+.room3d[data-ready="1"] ~ .wall, .room3d[data-ready="1"] ~ .window, .room3d[data-ready="1"] ~ .lamp, .room3d[data-ready="1"] ~ .calendar,
+.room3d[data-ready="1"] ~ .sticky, .room3d[data-ready="1"] ~ .desk-top, .room3d[data-ready="1"] ~ .chai { display: none; }
+.scene { background: #0e0b14; }
+.home { position: relative; }
+.home-bg { position: fixed; inset: 0; z-index: -1; }
+.home-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, #0e0b14aa 0%, #0e0b14ee 75%); }
+.home-bg .room3d { z-index: 0; }
+.room-bg { position: fixed; inset: 0; z-index: -1; }
+.room-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0e0b14f2 0%, #0e0b14d9 45%, #0e0b14b3 100%); }
+.morning-inner h2, .you-row { text-shadow: 0 2px 12px #000; }
+.room-bg .room3d { z-index: 0; }

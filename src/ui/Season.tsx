@@ -11,6 +11,7 @@ import { sfx } from "../game/sfx";
 import { PostCard } from "./PostCard";
 import { EndCard } from "./EndCard";
 import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
+import { Room3D } from "./Room3D";
 
 type Phase = "morning" | "play" | "debrief" | "end";
 const FIRST_TAUNT = "Day 1. I just want to see what you fall for.";
@@ -273,6 +274,7 @@ function Morning({ season, onGo }: { season: S; onGo: () => void }) {
   const mood = moodOf(season.hope, season.savings);
   return (
     <div className="morning-wrap">
+      <div className="room-bg"><Room3D day={season.day} danger={season.savings < 2500} /></div>
       <div className="phone big-phone">
         <div className="phone-status"><span>7:{String(10 + season.day * 3).padStart(2, "0")}</span><span className="notch" /><span>▮▮▮ 5G</span></div>
         <div className="phone-screen lock-bg">

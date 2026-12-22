@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { SeasonView, seasonNumber } from "./ui/Season";
 import { Scanner } from "./ui/Scanner";
 import { isMuted, setMuted } from "./game/sfx";
+import { Room3D } from "./ui/Room3D";
 
 type View = { name: "home" } | { name: "season"; mode: "daily" | "endless"; key: number } | { name: "scan" };
 
@@ -24,6 +25,7 @@ export default function App() {
 function Home({ onPlay, onScan }: { onPlay: (m: "daily" | "endless") => void; onScan: () => void }) {
   return (
     <div className="home">
+      <div className="home-bg"><Room3D /></div>
       <motion.div className="home-hero" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <div className="eyebrow">A GAME ABOUT INTERNSHIP SEASON</div>
         <h1 className="logo-big">GHOSTED</h1>
