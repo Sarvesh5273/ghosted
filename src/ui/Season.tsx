@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, motion } from "motion/react";
-import { TELLS, type DayResponse, type Field, type Stamp } from "../../shared/tells";
+import { TELL_TYPES, TELLS, type DayResponse, type Field, type Stamp } from "../../shared/tells";
 import { deckDay, hashStr, mulberry32 } from "../../shared/deck";
 import {
   MAX_DAYS, START_SAVINGS, applyEffect, endDay, lifeOf, finishSeason, newSeason, postsForDay, secondsForDay, startDay,
@@ -10,7 +10,7 @@ import { fetchDay } from "../game/ai";
 import { sfx } from "../game/sfx";
 import { PostCard } from "./PostCard";
 import { EndCard } from "./EndCard";
-import { Avatar, Device, LockScreen, Scene, moodOf } from "./Scene";
+import { Avatar, Face, Device, LockScreen, Scene, moodOf } from "./Scene";
 import { useWorld } from "./World";
 import { StoryScene } from "./Story";
 import { AFTER, CHAPTERS, JAPAN, PROLOGUE, type Chapter } from "../game/story";
@@ -41,10 +41,12 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
   const [season, setSeason] = useState<S>(init);
   const [phase, setPhase] = useState<Phase>("story");
+  useEffect(() => { window.scrollTo(0, 0); }, [phase]);
   const firstQueue = () => { const q = [...(prologueSeen ? [] : [...PROLOGUE, ...JAPAN]), chapterFor(1)!]; prologueSeen = true; return q; };
   const [queue, setQueue] = useState<Chapter[]>(firstQueue);
   const [afterStory, setAfterStory] = useState<"morning" | "end">("morning");
   const [rows, setRows] = useState<DebriefRow[]>([]);
+  const [priorMisses, setPriorMisses] = useState<S["missed"]>({});
   const [next, setNext] = useState<DayResponse | null>(null);
   const [anim, setAnim] = useState<{ id: string; stamp: Stamp } | null>(null);
   const [timeLeft, setTimeLeft] = useState(secondsForDay(1));
@@ -61,6 +63,7 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
     if (closedDay.current === s.day) return;
     closedDay.current = s.day;
     const { season: after, rows } = endDay(s);
+    setPriorMisses(s.missed);
     setSeason(after);
     setRows(rows);
     setPhase("debrief");
@@ -176,7 +179,7 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
         {phase === "play" && (
           <motion.div key={`p${season.day}`} className="screen play" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <Scene day={season.day} maxDays={MAX_DAYS} danger={season.savings < 2500}>
-              <div className="scammer-bar"><span>🕵️ THE SCAMMER</span><p>{season.taunt}</p></div>
+              <div className="scammer-bar"><span><img src="/scammer.avif" alt="" className="ghost" /> THE SCAMMER</span><p>{season.taunt}</p></div>
               <motion.div key={shake} className="card-zone" animate={shake ? { x: [0, -6, 5, -3, 0], y: [0, 3, -2, 0] } : {}} transition={{ duration: 0.25 }}>
                 <AnimatePresence mode="popLayout">
                   {current && (
@@ -208,7 +211,7 @@ export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"
 
         {phase === "debrief" && (
           <motion.div key={`d${season.day}`} className="screen debrief" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <Debrief season={season} rows={rows} next={next} onGo={advance} />
+            <Debrief priorMisses={priorMisses} season={season} rows={rows} next={next} onGo={advance} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -237,9 +240,9 @@ function Hud({ season, timeLeft, total, remaining }: { season: S; timeLeft: numb
   );
 }
 
-function useCountUp(value: number) {
-  const [shown, setShown] = useState(value);
-  const prev = useRef(value);
+function useCountUp(value: number, initial = value) {
+  const [shown, setShown] = useState(initial);
+  const prev = useRef(initial);
   useEffect(() => {
     const c = animate(prev.current, value, { duration: 0.9, ease: "easeOut", onUpdate: setShown });
     prev.current = value;
@@ -284,7 +287,8 @@ function Morning({ season, onGo }: { season: S; onGo: () => void }) {
   useEffect(() => {
     const kinds = season.morning.map((n) => n.kind);
     const t = setTimeout(() => {
-      if (kinds.includes("offer")) sfx.offer();
+      if (season.day === 1) sfx.good();
+      else if (kinds.includes("offer")) sfx.offer();
       else if (kinds.includes("scam_hit")) sfx.cash();
       else if (kinds.some((k) => k === "oa" || k === "interview")) sfx.good();
       else if (kinds.includes("ghosted") || kinds.includes("rejected")) sfx.bad();
@@ -293,17 +297,19 @@ function Morning({ season, onGo }: { season: S; onGo: () => void }) {
   }, [season.day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const over = season.status !== "playing";
-  const shocked = season.morning.some((n) => n.kind === "scam_hit");
+  const loss = season.morning.reduce((sum, n) => n.kind === "scam_hit" ? sum - n.savings : sum, 0);
+  const shocked = loss > 0;
+  const debit = useCountUp(loss, 0);
   const mood = moodOf(season.hope, season.savings);
   return (
-    <div className="morning-wrap">
+    <div className={shocked ? "morning-wrap hit" : "morning-wrap"}>
       <div className="phone big-phone">
         <div className="phone-status"><span>7:{String(10 + season.day * 3).padStart(2, "0")}</span><span className="notch" /><span>▮▮▮ 5G</span></div>
         <div className="phone-screen lock-bg">
           <LockScreen day={season.day}>
             {season.day === 1 && season.morning.length === 0 && (
               <motion.div className="notif" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-                <span>👨‍👩‍👦</span><p><b>Mom</b>Beta, Sharma ji's son got placed. What about you?</p>
+                <Face tile={4} /><p><b>Mom</b>Beta, Sharma ji's son got placed. What about you?</p>
               </motion.div>
             )}
             {season.morning.map((n, i) => (
@@ -324,8 +330,12 @@ function Morning({ season, onGo }: { season: S; onGo: () => void }) {
       </div>
       <div className="morning-inner">
         <div className="eyebrow">{season.day === 1 ? `PLACEMENT SEASON · ${MAX_DAYS} DAYS TO LAND ONE OFFER` : `DAY ${season.day} · GOOD MORNING`}</div>
-        <div className="you-row"><Avatar hope={season.hope} savings={season.savings} shocked={shocked} /><div><b>{mood.label}</b><small>₹{season.savings.toLocaleString("en-IN")} left · hope {season.hope}</small></div></div>
+        <div className="you-row"><Avatar hope={season.hope} savings={season.savings} shocked={shocked} /><div><b>{shocked ? "They blocked me." : mood.label}</b><small>₹{season.savings.toLocaleString("en-IN")} left · hope {season.hope}</small></div></div>
         {season.day === 1 && <h2>₹{START_SAVINGS.toLocaleString("en-IN")} in savings. Rent is due. Your batchmates are posting offers.<br /><em>Land one real internship before the season ends.</em></h2>}
+        {shocked && <div className="debit" role="status">
+          <strong>−₹{Math.round(debit).toLocaleString("en-IN")}</strong>
+          <span>Lost to scams<br /><b>₹{season.savings.toLocaleString("en-IN")} left after expenses</b></span>
+        </div>}
         {!over && <Taunt text={season.taunt} />}
         <button className="cta" onClick={onGo}>{over ? "See how your season ended" : season.day === 1 ? "Open inbox" : `Start day ${season.day}`} <kbd>↵</kbd></button>
       </div>
@@ -343,14 +353,16 @@ export function Taunt({ text }: { text: string }) {
   }, [text]);
   return (
     <div className="taunt">
-      <div className="taunt-who"><span className="mask">🕵️</span> THE SCAMMER <small>adapts to what you miss</small></div>
+      <div className="taunt-who"><img src="/scammer.avif" alt="" className="ghost" /> THE SCAMMER <small>adapts to what you miss</small></div>
       <p>{shown}<span className="caret" /></p>
     </div>
   );
 }
 
-function Debrief({ season, rows, next, onGo }: { season: S; rows: DebriefRow[]; next: DayResponse | null; onGo: () => void }) {
+function Debrief({ priorMisses, season, rows, next, onGo }: { priorMisses: S["missed"]; season: S; rows: DebriefRow[]; next: DayResponse | null; onGo: () => void }) {
   const right = rows.filter((r) => r.correct).length;
+  const missed = TELL_TYPES.filter(t => season.missed[t]).sort((a,b) => season.missed[b]! - season.missed[a]!);
+  const aiCount = next?.posts.filter(p => p.source === "ai").length ?? 0;
   const ending = season.status !== "playing" || season.day >= MAX_DAYS;
   return (
     <div className="debrief-inner">
@@ -360,9 +372,19 @@ function Debrief({ season, rows, next, onGo }: { season: S; rows: DebriefRow[]; 
           <h2>{right}/{rows.length} calls right</h2>
         </div>
         <button className="cta" onClick={onGo} disabled={!ending && !next}>
-          {ending ? "Results" : next ? "Next morning" : <span className="thinking">The Scammer is rewriting tomorrow's inbox</span>} {(ending || next) && <kbd>↵</kbd>}
+          {ending ? "Results" : next ? "Next morning" : <span className="thinking">Preparing inbox</span>} {(ending || next) && <kbd>↵</kbd>}
         </button>
       </div>
+      {!ending && <section className="intel">
+        <img className="ghost" src="/scammer.avif" alt="" />
+        <div>
+          <div className="eyebrow">The Scammer · {missed.length ? "Patterns you’ve missed this season" : "No missed patterns yet"}</div>
+          <div className="patterns">{missed.map(t => <span key={t}>{TELLS[t].label} ×{season.missed[t]}</span>)}</div>
+        </div>
+        <div role="status">{!next ? "Preparing tomorrow’s inbox…" : aiCount
+          ? `${aiCount} of ${next.posts.length} posts written by AI`
+          : "Backup inbox · prewritten posts"}</div>
+      </section>}
       <div className="debrief-grid">
         {rows.map((r, i) => (
           <motion.div key={r.post.id} className={`drow ${r.correct ? "ok" : "bad"}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
@@ -377,7 +399,7 @@ function Debrief({ season, rows, next, onGo }: { season: S; rows: DebriefRow[]; 
               <ul className="tells">
                 {r.post.tells.map((t) => (
                   <li key={t.type} className={r.caughtTells.includes(t.type) ? "caught" : ""}>
-                    <b>{r.caughtTells.includes(t.type) ? "🚩 " : ""}{TELLS[t.type].label}</b> {t.explain}
+                    <b>{r.caughtTells.includes(t.type) ? "🚩 " : ""}{TELLS[t.type].label}</b> {t.explain} {priorMisses[t.type] && r.post.source === "ai" && <strong className="repeat">You missed this before</strong>}
                   </li>
                 ))}
               </ul>

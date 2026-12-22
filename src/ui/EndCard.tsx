@@ -8,7 +8,7 @@ import { Confetti } from "./Scene";
 
 const HEAD = {
   won: { t: "OFFER LETTER", sub: "You survived placement season.", c: "won" },
-  broke: { t: "BROKE", sub: "Scams drained your savings to zero.", c: "lost" },
+  broke: { t: "BROKE", sub: "Your savings ran out during placement season.", c: "lost" },
   burnout: { t: "BURNT OUT", sub: "Too many ghosts. Hope hit zero.", c: "lost" },
   timeout: { t: "SEASON OVER", sub: "No offer this time.", c: "lost" },
   playing: { t: "", sub: "", c: "" },
@@ -53,10 +53,10 @@ export function EndCard({ season, onAgain, onExit, onScan }: { season: Season; o
           <div><b>{st.flagsRight}</b><span>red flags spotted</span></div>
         </div>
         <p className="epilogue">{EPILOGUE[season.status]}</p>
-        <div className={`life-ending ${ending.tone}`}><small>WHERE YOUR CHOICES LED</small><b>{ending.title}</b><span>{ending.line}</span></div>
+        <div className={`life-ending ${ending.tone}`}><small>AFTER GRADUATION</small><b>{ending.title}</b><span>{ending.title === "TOKYO" && season.status !== "won" && "Your earlier return offer still stands. "}{ending.line}</span></div>
         <div className="life-path">{path.map((p, i) => <span key={i}>{p}</span>)}</div>
         <div className="life-final"><span>🧠 Skill {life.skill}</span><span>🤝 Network {life.network}</span></div>
-        <div className="end-note">🕵️ <b>Scammer's note:</b> "{note}"</div>
+        <div className="end-note"><img src="/scammer.avif" className="ghost" alt="" /> <b>Scammer's note:</b> "{note}"</div>
         <div className="end-actions">
           <button className="cta" onClick={onAgain}>One more season</button>
           <button className="ghost-btn" onClick={share}>{copied ? "Copied!" : "Copy result"}</button>

@@ -2,7 +2,7 @@
 // some choices are dice checks whose odds come from those stats; flags open or close branches.
 
 export type Who = "you" | "mom" | "rohit" | "tpo" | "ai" | "unknown" | "narrator" | "dad" | "sir" | "senior" | "tanaka";
-export type Place = "room" | "coaching" | "campus" | "canteen" | "hackathon" | "tokyo" | "office";
+export type Place = "room" | "coaching" | "campus" | "canteen" | "hackathon" | "narita" | "tokyo" | "office";
 export interface Line { who: Who; text: string }
 export interface Effect { savings?: number; hope?: number; skill?: number; network?: number; flag?: string }
 export interface Life { skill: number; network: number; savings: number; hope: number; flags: string[]; offerCompany?: string }
@@ -22,7 +22,7 @@ export interface Chapter {
 
 export const NAMES: Record<Who, string> = {
   you: "You", mom: "Mom", rohit: "Rohit (batchmate)", tpo: "Mrs. Iyer, Placement Cell", ai: "HireBot 4.0", unknown: "Unknown caller",
-  narrator: "", dad: "Papa", sir: "Sharma Sir, Physics", senior: "Aditya bhaiya (senior)", tanaka: "Tanaka-san (mentor, Tokyo)",
+  narrator: "", dad: "Papa", sir: "Sharma Sir, Physics", senior: "Aditi didi (senior)", tanaka: "Tanaka-san (mentor, Tokyo)",
 };
 
 const has = (l: Life, f: string) => l.flags.includes(f);
@@ -139,7 +139,7 @@ export const PROLOGUE: Chapter[] = [
 // ---------------- JAPAN ARC (only if you passed the Tokyo check) ----------------
 export const JAPAN: Chapter[] = [
   {
-    id: "j1", day: 0, title: "First Time Abroad", eyebrow: "SUMMER 2026 · TOKYO", place: "tokyo", requires: (l) => has(l, "japan"),
+    id: "j1", day: 0, title: "First Time Abroad", eyebrow: "SUMMER 2026 · NARITA", place: "narita", requires: (l) => has(l, "japan"),
     lines: [
       { who: "narrator", text: "Narita, 6:10 AM. The train is scheduled for 6:12. It arrives at 6:12. Exactly." },
       { who: "you", text: "Nobody is talking. Not even on phones. My suitcase wheels are the loudest thing in Japan." },

@@ -37,3 +37,7 @@ npm run dev
 ```
 
 All companies in the game are fictional. If you've been scammed in India, report it at cybercrime.gov.in or call 1930.
+
+## Art and interface
+
+The title screen, Narita station, character portraits and Scammer mascot are original AI-generated illustrations made with OpenAI image generation, encoded as AVIF. The remaining locations use procedural Three.js scenes. The debrief counts posts by their actual source, labels the backup deck and identifies returning tactics after the player has made a decision.

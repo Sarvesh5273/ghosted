@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import type { Channel } from "../../shared/tells";
 
@@ -63,38 +62,16 @@ export function moodOf(hope: number, savings: number) {
   return { key: "done", label: "Thinking about an MBA." };
 }
 
-/** You. Your face tracks Hope. */
+// Four expressions in the first row, supporting characters in the other two.
+export function Face({ tile }: { tile: number }) {
+  return <span aria-hidden className="avatar face" style={{
+    backgroundPosition: `${(tile % 4) * 100 / 3}% ${Math.floor(tile / 4) * 50}%`
+  }} />;
+}
+
 export function Avatar({ hope, savings, shocked }: { hope: number; savings: number; shocked?: boolean }) {
-  const m = moodOf(hope, savings).key;
-  const mouth = shocked ? "M44 66 q6 -8 12 0 q-6 8 -12 0" :
-    m === "hopeful" ? "M40 64 q10 10 20 0" : m === "tired" ? "M41 66 h18" : m === "drained" ? "M41 68 q9 -6 18 0" : "M40 70 q10 -10 20 0";
-  return (
-    <motion.svg viewBox="0 0 100 100" className="avatar" animate={shocked ? { x: [0, -4, 4, -2, 0] } : {}} transition={{ duration: 0.4 }}>
-      <circle cx="50" cy="50" r="48" fill="#2a2433" />
-      <path d="M18 100 q4 -26 32 -26 q28 0 32 26z" fill="#3b5bdb" />
-      <path d="M40 76 h20 v6 h-20z" fill="#e8b48a" />
-      <ellipse cx="50" cy="52" rx="22" ry="25" fill="#e8b48a" />
-      <path d="M27 48 q-2 -26 23 -26 q25 0 23 26 q-6 -14 -23 -12 q-14 0 -23 12z" fill="#1d1a22" />
-      {/* eyes */}
-      {m === "done" || m === "drained" ? (
-        <>
-          <path d="M38 52 h7 M55 52 h7" stroke="#1d1a22" strokeWidth="3" strokeLinecap="round" />
-          <path d="M37 57 q4 3 8 0 M55 57 q4 3 8 0" stroke="#b9876a" strokeWidth="2" fill="none" />
-        </>
-      ) : (
-        <>
-          <circle cx="41" cy="52" r={shocked ? 4 : 3} fill="#1d1a22" />
-          <circle cx="59" cy="52" r={shocked ? 4 : 3} fill="#1d1a22" />
-          {m === "tired" && <path d="M36 57 q5 3 10 0 M54 57 q5 3 10 0" stroke="#b9876a" strokeWidth="2" fill="none" />}
-        </>
-      )}
-      {/* brows */}
-      {(m === "drained" || m === "done" || shocked) && <path d="M36 44 l9 2 M64 44 l-9 2" stroke="#1d1a22" strokeWidth="2.5" strokeLinecap="round" />}
-      <path d={mouth} stroke="#7a3b2e" strokeWidth="3" fill={shocked ? "#7a3b2e" : "none"} strokeLinecap="round" />
-      {m === "done" && <path d="M62 58 q2 6 0 9 q-3 -3 0 -9" fill="#6ec6ff" />}
-      {m === "broke" && <text x="66" y="38" fontSize="16">💸</text>}
-    </motion.svg>
-  );
+  const mood = moodOf(hope, savings).key;
+  return <Face tile={shocked ? 3 : mood === "hopeful" ? 0 : mood === "tired" ? 1 : 2} />;
 }
 
 /** Morning notifications on a lock screen. */

@@ -47,6 +47,12 @@ export function Scanner({ onBack, onPlay }: { onBack: () => void; onPlay: () => 
   const [scanned, setScanned] = useState("");
   const [err, setErr] = useState("");
 
+  function edit(value: string) {
+    setText(value);
+    setRes(null);
+    setErr("");
+  }
+
   const run = async () => {
     const t = text.trim();
     if (t.length < 20) { setErr("Paste the full message: at least a couple of lines."); return; }
@@ -64,17 +70,18 @@ export function Scanner({ onBack, onPlay }: { onBack: () => void; onPlay: () => 
         <div>
           <div className="eyebrow">THE INSPECTOR · REAL LIFE MODE</div>
           <h2>Got an offer that feels off? Paste it here.</h2>
-          <p className="muted">Same AI that writes the scams in the game, now checking yours. Every red flag it reports must quote your message, or we drop it.</p>
+          <p className="muted">Check the recruiter’s message for warning signs. Each flag links back to their own words.</p>
         </div>
       </div>
 
       <div className="scanner-body">
         <div className="scan-input">
-          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the email / WhatsApp / LinkedIn message here..." maxLength={4000} />
+          <label className="field-label" htmlFor="offer">Recruiter message <small>{text.length} / 4000</small></label>
+          <textarea id="offer" disabled={busy} value={text} onChange={(e) => edit(e.target.value)} placeholder="Paste the email / WhatsApp / LinkedIn message here..." maxLength={4000} />
           <div className="scan-row">
             <div className="samples">Try:
-              <button className="chip" onClick={() => setText(SAMPLES[0])}>a scam sample</button>
-              <button className="chip" onClick={() => setText(SAMPLES[1])}>a real one</button>
+              <button className="chip" disabled={busy} onClick={() => edit(SAMPLES[0])}>a scam sample</button>
+              <button className="chip" disabled={busy} onClick={() => edit(SAMPLES[1])}>a clean sample</button>
             </div>
             <button className="cta" onClick={run} disabled={busy}>{busy ? <span className="thinking">Inspecting</span> : "Scan it"}</button>
           </div>
@@ -82,8 +89,8 @@ export function Scanner({ onBack, onPlay }: { onBack: () => void; onPlay: () => 
           <div className="privacy">Don't paste passwords or OTPs. Messages are sent to an AI model for analysis and not stored by us.</div>
         </div>
 
-        <div className="scan-result">
-          {!res && !busy && <div className="placeholder">Results show up here: a verdict, the exact lines that gave it away, and what to do next.</div>}
+        <div className="scan-result" aria-live="polite">
+          {!res && !busy && <div className="placeholder"><img className="ghost" src="/scammer.avif" alt="" /><b>Waiting for a message</b>Paste an offer or try a sample to see the risk, highlighted phrases and next steps.</div>}
           {busy && <div className="placeholder"><div className="scanline" />Reading every line...</div>}
           {res && v && (
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>

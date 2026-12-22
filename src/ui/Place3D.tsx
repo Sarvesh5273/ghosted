@@ -73,7 +73,7 @@ function coaching(scene: THREE.Scene): Built {
   // Tube lights + fans
   const tubes: THREE.Mesh[] = [];
   for (const x of [-2, 0, 2]) for (const z of [-3, -0.5]) { const t = box(1.1, 0.05, 0.08, glow(0xeaffff), x, 3.95, z); tubes.push(t); }
-  const light = new THREE.PointLight(0xeaffff, 6, 12, 1.4); light.position.set(0, 3.6, -1.5); light.castShadow = true; scene.add(light);
+  const light = new THREE.PointLight(0xfff1db, 8, 12, 1.4); light.position.set(0, 3.6, -1.5); light.castShadow = true; scene.add(light);
   scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3328, 0.45));
   const fans: THREE.Group[] = [];
   for (const x of [-1.6, 1.6]) {
@@ -100,8 +100,8 @@ function campus(scene: THREE.Scene): Built {
   // Gate
   const stone = std({ color: 0xd8c8a8 });
   box(1, 5, 1, stone, -3.2, 2.5, -8); box(1, 5, 1, stone, 3.2, 2.5, -8); box(8, 1.1, 1.1, stone, 0, 5.4, -8);
-  const sign = tex(1024, 140, (c) => { c.fillStyle = "#1d2a5a"; c.fillRect(0, 0, 1024, 140); c.fillStyle = "#ffd36b"; c.font = "bold 46px serif"; c.textAlign = "center"; c.fillText("SHRI VISHWAKARMA INSTITUTE OF TECHNOLOGY", 512, 70); c.font = "28px serif"; c.fillStyle = "#fff"; c.fillText("Est. 2008 · NAAC B+ · Approved by AICTE", 512, 118); });
-  plane(7.6, 1.0, new THREE.MeshStandardMaterial({ map: sign }), 0, 5.4, -7.43);
+  const sign = tex(1024, 140, (c) => { c.fillStyle = "#1d2a5a"; c.fillRect(0, 0, 1024, 140); c.fillStyle = "#ffd36b"; c.font = "bold 46px serif"; c.textAlign = "center"; c.fillText("SHRI VISHWAKARMA INSTITUTE OF TECHNOLOGY", 512, 70, 954); c.font = "28px serif"; c.fillStyle = "#fff"; c.fillText("Est. 2008 · NAAC B+ · Approved by AICTE", 512, 118); });
+  plane(7.6, 1.0, new THREE.MeshBasicMaterial({ map: sign }), 0, 5.4, -7.43);
   // College building behind
   box(16, 6, 3, std({ color: 0xbfa28a }), 0, 3, -20);
   for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) box(1.2, 1.2, 0.1, std({ color: 0x2a3550, emissive: 0xffb84d, emissiveIntensity: (i + j) % 3 === 0 ? 0.6 : 0 }), -6 + i * 2, 2 + j * 2.2, -18.45);
