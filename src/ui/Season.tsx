@@ -1,0 +1,328 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { TELLS, type DayResponse, type Field, type Stamp } from "../../shared/tells";
+import { deckDay, hashStr, mulberry32 } from "../../shared/deck";
+import {
+  MAX_DAYS, START_SAVINGS, endDay, finishSeason, newSeason, postsForDay, secondsForDay, startDay,
+  type DebriefRow, type News, type Season as S,
+} from "../game/engine";
+import { fetchDay } from "../game/ai";
+import { sfx } from "../game/sfx";
+import { PostCard } from "./PostCard";
+import { EndCard } from "./EndCard";
+
+type Phase = "morning" | "play" | "debrief" | "end";
+const FIRST_TAUNT = "Day 1. I just want to see what you fall for.";
+
+export function todaySeed() {
+  const d = new Date();
+  return hashStr(`ghosted-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
+}
+export function seasonNumber() {
+  const start = Date.UTC(2026, 11, 22);
+  const now = new Date();
+  return Math.max(1, Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - start) / 864e5) + 1);
+}
+
+export function SeasonView({ mode, onExit, onScan }: { mode: "daily" | "endless"; onExit: () => void; onScan: () => void }) {
+  const [run, setRun] = useState(0);
+  const init = useMemo(() => {
+    const seed = mode === "daily" ? todaySeed() : (Math.random() * 2 ** 32) >>> 0;
+    const posts = deckDay(mulberry32(seed), postsForDay(1), {}, new Set(), `s${seed}-d1`);
+    return startDay(newSeason(mode, seed), posts, FIRST_TAUNT);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, run]);
+
+  const [season, setSeason] = useState<S>(init);
+  const [phase, setPhase] = useState<Phase>("morning");
+  const [rows, setRows] = useState<DebriefRow[]>([]);
+  const [next, setNext] = useState<DayResponse | null>(null);
+  const [anim, setAnim] = useState<{ id: string; stamp: Stamp } | null>(null);
+  const [timeLeft, setTimeLeft] = useState(secondsForDay(1));
+  const [shake, setShake] = useState(0);
+  const closedDay = useRef(0);
+
+  useEffect(() => { closedDay.current = 0; setSeason(init); setPhase("morning"); setRows([]); setNext(null); setTimeLeft(secondsForDay(1)); }, [init]);
+
+  const current = season.posts.find((p) => !season.stamps[p.id]) ?? null;
+  const remaining = season.posts.filter((p) => !season.stamps[p.id]).length;
+
+  const closeDay = useCallback((s: S) => {
+    if (closedDay.current === s.day) return;
+    closedDay.current = s.day;
+    const { season: after, rows } = endDay(s);
+    setSeason(after);
+    setRows(rows);
+    setPhase("debrief");
+    setNext(null);
+    if (after.status === "playing" && after.day < MAX_DAYS) {
+      fetchDay({
+        day: after.day + 1, count: postsForDay(after.day + 1), missed: after.missed, caught: after.caught,
+        avoidCompanies: after.usedCompanies.map((c) => c.slice(0, 40)),
+      }).then(setNext);
+    }
+  }, []);
+
+  // Day timer
+  useEffect(() => {
+    if (phase !== "play") return;
+    const iv = setInterval(() => setTimeLeft((t) => {
+      if (t <= 6 && t > 1) sfx.tick();
+      return t - 1;
+    }), 1000);
+    return () => clearInterval(iv);
+  }, [phase]);
+  useEffect(() => { if (phase === "play" && timeLeft <= 0) closeDay(season); }, [timeLeft, phase, season, closeDay]);
+
+  const doStamp = useCallback((stamp: Stamp) => {
+    if (phase !== "play" || !current || anim) return;
+    sfx.stamp();
+    setShake((n) => n + 1);
+    setAnim({ id: current.id, stamp });
+    setTimeout(() => {
+      setAnim(null);
+      setSeason((s) => {
+        const ns = { ...s, stamps: { ...s.stamps, [current.id]: stamp } };
+        if (ns.posts.every((p) => ns.stamps[p.id])) setTimeout(() => closeDay(ns), 250);
+        return ns;
+      });
+      sfx.slide();
+    }, 520);
+  }, [phase, current, anim, closeDay]);
+
+  const toggleFlag = useCallback((f: Field) => {
+    if (!current || anim) return;
+    setSeason((s) => {
+      const cur = s.flags[current.id] ?? [];
+      const on = !cur.includes(f);
+      on ? sfx.flag() : sfx.unflag();
+      return { ...s, flags: { ...s.flags, [current.id]: on ? [...cur, f] : cur.filter((x) => x !== f) } };
+    });
+  }, [current, anim]);
+
+  const advance = useCallback(() => {
+    if (phase === "morning") {
+      if (season.status !== "playing") return setPhase("end");
+      setTimeLeft(secondsForDay(season.day));
+      setPhase("play");
+      sfx.slide();
+    } else if (phase === "debrief") {
+      if (season.status !== "playing") return setPhase("end");
+      if (season.day >= MAX_DAYS) { setSeason(finishSeason(season)); return setPhase("end"); }
+      if (!next) return;
+      setSeason(startDay(season, next.posts, next.taunt || "Tomorrow's inbox is ready. Good luck."));
+      setPhase("morning");
+    }
+  }, [phase, season, next]);
+
+  // Keyboard: A / S / D stamp, Enter / Space continue
+  const keyRef = useRef({ doStamp, advance, phase });
+  keyRef.current = { doStamp, advance, phase };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === "TEXTAREA") return;
+      const { doStamp, advance, phase } = keyRef.current;
+      const k = e.key.toLowerCase();
+      if (phase === "play") {
+        if (k === "a" || k === "1") doStamp("apply");
+        if (k === "s" || k === "2") doStamp("skip");
+        if (k === "d" || k === "3") doStamp("report");
+      } else if (k === "enter" || k === " ") { e.preventDefault(); advance(); }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
+
+  if (phase === "end") {
+    return <EndCard season={season} onAgain={() => setRun((r) => r + 1)} onExit={onExit} onScan={onScan} />;
+  }
+
+  return (
+    <div className="season">
+      <Hud season={season} timeLeft={phase === "play" ? timeLeft : null} total={secondsForDay(season.day)} remaining={phase === "play" ? remaining : null} />
+
+      <AnimatePresence mode="wait">
+        {phase === "morning" && (
+          <motion.div key={`m${season.day}`} className="screen morning" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+            <Morning season={season} onGo={advance} />
+          </motion.div>
+        )}
+
+        {phase === "play" && (
+          <motion.div key={`p${season.day}`} className="screen play" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <div className="desk">
+              <div className="hint">Click anything suspicious to 🚩 flag it, then stamp. <kbd>A</kbd> apply · <kbd>S</kbd> skip · <kbd>D</kbd> report</div>
+              <motion.div key={shake} className="card-zone" animate={shake ? { x: [0, -6, 5, -3, 0], y: [0, 3, -2, 0] } : {}} transition={{ duration: 0.25 }}>
+                <AnimatePresence mode="popLayout">
+                  {current && (
+                    <motion.div
+                      key={current.id}
+                      initial={{ x: 260, opacity: 0, rotate: 4 }}
+                      animate={{ x: 0, opacity: 1, rotate: 0 }}
+                      exit={{ x: season.stamps[current.id] === "report" ? -500 : season.stamps[current.id] === "skip" ? 0 : 500, y: season.stamps[current.id] === "skip" ? 400 : 0, opacity: 0, rotate: -8 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                    >
+                      <PostCard post={current} flags={season.flags[current.id] ?? []} onToggle={toggleFlag} stamp={anim?.id === current.id ? anim.stamp : null} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {remaining > 1 && <div className="stack-peek" style={{ ["--n" as any]: Math.min(remaining - 1, 3) }} />}
+              </motion.div>
+              <div className="stamps">
+                <button className="stamp-btn apply" onClick={() => doStamp("apply")}><span>APPLY</span><kbd>A</kbd></button>
+                <button className="stamp-btn skip" onClick={() => doStamp("skip")}><span>SKIP</span><kbd>S</kbd></button>
+                <button className="stamp-btn report" onClick={() => doStamp("report")}><span>REPORT</span><kbd>D</kbd></button>
+              </div>
+            </div>
+            <Feed feed={season.feed} />
+          </motion.div>
+        )}
+
+        {phase === "debrief" && (
+          <motion.div key={`d${season.day}`} className="screen debrief" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <Debrief season={season} rows={rows} next={next} onGo={advance} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Hud({ season, timeLeft, total, remaining }: { season: S; timeLeft: number | null; total: number; remaining: number | null }) {
+  const pct = timeLeft === null ? 1 : Math.max(0, timeLeft / total);
+  const pipeline = season.pending.filter((n) => n.kind === "oa" || n.kind === "interview" || n.kind === "offer").length;
+  return (
+    <div className="hud">
+      <div className="logo">GHOSTED</div>
+      <div className="hud-day">
+        <div className="lbl">DAY</div>
+        <div className="val">{season.day}<span>/{MAX_DAYS}</span></div>
+      </div>
+      <div className="hud-clock">
+        <div className="lbl">{timeLeft === null ? "PLACEMENT SEASON" : `${timeLeft}s LEFT · ${remaining} IN INBOX`}</div>
+        <div className="bar"><motion.i animate={{ scaleX: pct }} transition={{ ease: "linear", duration: 0.9 }} className={pct < 0.25 ? "low" : ""} /></div>
+      </div>
+      <Meter label="SAVINGS" value={`₹${season.savings.toLocaleString("en-IN")}`} pct={season.savings / START_SAVINGS} color="var(--amber)" />
+      <Meter label="HOPE" value={`${season.hope}`} pct={season.hope / 100} color="var(--green)" />
+      <div className="hud-pipe"><div className="lbl">IN PROGRESS</div><div className="val">{pipeline}</div></div>
+    </div>
+  );
+}
+
+function Meter({ label, value, pct, color }: { label: string; value: string; pct: number; color: string }) {
+  return (
+    <div className="meter">
+      <div className="lbl">{label}<b>{value}</b></div>
+      <div className="bar"><motion.i style={{ background: color }} animate={{ scaleX: Math.max(0, Math.min(1, pct)) }} transition={{ type: "spring", stiffness: 120, damping: 18 }} /></div>
+    </div>
+  );
+}
+
+const NEWS_ICON: Record<News["kind"], string> = { scam_hit: "💸", ghosted: "👻", oa: "📝", interview: "🎤", offer: "🎉", rejected: "📭", daily: "🧾" };
+
+function Feed({ feed }: { feed: News[] }) {
+  return (
+    <aside className="feed">
+      <div className="feed-title">NOTIFICATIONS</div>
+      {feed.length === 0 && <div className="feed-empty">Nothing yet. Replies take a day or two, just like real life.</div>}
+      {feed.slice(0, 8).map((n) => (
+        <div key={n.id} className={`news news-${n.kind}`}><span>{NEWS_ICON[n.kind]}</span><p>{n.text}</p></div>
+      ))}
+    </aside>
+  );
+}
+
+function Morning({ season, onGo }: { season: S; onGo: () => void }) {
+  useEffect(() => {
+    const kinds = season.morning.map((n) => n.kind);
+    const t = setTimeout(() => {
+      if (kinds.includes("offer")) sfx.offer();
+      else if (kinds.includes("scam_hit")) sfx.cash();
+      else if (kinds.some((k) => k === "oa" || k === "interview")) sfx.good();
+      else if (kinds.includes("ghosted") || kinds.includes("rejected")) sfx.bad();
+    }, 350);
+    return () => clearTimeout(t);
+  }, [season.day]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const over = season.status !== "playing";
+  return (
+    <div className="morning-inner">
+      <div className="eyebrow">{season.day === 1 ? `PLACEMENT SEASON · ${MAX_DAYS} DAYS TO LAND ONE OFFER` : `DAY ${season.day} · OVERNIGHT`}</div>
+      {season.day === 1 ? (
+        <h2>₹{START_SAVINGS.toLocaleString("en-IN")} in savings. Rent is due. Your batchmates are posting offers.<br /><em>Find one real internship before the season ends.</em></h2>
+      ) : (
+        <div className="overnight">
+          {season.morning.map((n, i) => (
+            <motion.div key={n.id} className={`news big news-${n.kind}`} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.18 }}>
+              <span>{NEWS_ICON[n.kind]}</span>
+              <p>{n.text}</p>
+              <div className="deltas">
+                {n.savings !== 0 && <b className="neg">−₹{Math.abs(n.savings).toLocaleString("en-IN")}</b>}
+                {n.hope !== 0 && <b className={n.hope > 0 ? "pos" : "neg"}>{n.hope > 0 ? "+" : "−"}{Math.abs(n.hope)} hope</b>}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      )}
+      {!over && <Taunt text={season.taunt} />}
+      <button className="cta" onClick={onGo}>{over ? "See how your season ended" : season.day === 1 ? "Open inbox" : `Start day ${season.day}`} <kbd>↵</kbd></button>
+    </div>
+  );
+}
+
+export function Taunt({ text }: { text: string }) {
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    setShown("");
+    let i = 0;
+    const iv = setInterval(() => { i++; setShown(text.slice(0, i)); if (i % 2) sfx.type(); if (i >= text.length) clearInterval(iv); }, 22);
+    return () => clearInterval(iv);
+  }, [text]);
+  return (
+    <div className="taunt">
+      <div className="taunt-who"><span className="mask">🕵️</span> THE SCAMMER <small>adapts to what you miss</small></div>
+      <p>{shown}<span className="caret" /></p>
+    </div>
+  );
+}
+
+function Debrief({ season, rows, next, onGo }: { season: S; rows: DebriefRow[]; next: DayResponse | null; onGo: () => void }) {
+  const right = rows.filter((r) => r.correct).length;
+  const ending = season.status !== "playing" || season.day >= MAX_DAYS;
+  return (
+    <div className="debrief-inner">
+      <div className="debrief-head">
+        <div>
+          <div className="eyebrow">DAY {season.day} DEBRIEF</div>
+          <h2>{right}/{rows.length} calls right</h2>
+        </div>
+        <button className="cta" onClick={onGo} disabled={!ending && !next}>
+          {ending ? "Results" : next ? "Next morning" : <span className="thinking">The Scammer is rewriting tomorrow's inbox</span>} {(ending || next) && <kbd>↵</kbd>}
+        </button>
+      </div>
+      <div className="debrief-grid">
+        {rows.map((r, i) => (
+          <motion.div key={r.post.id} className={`drow ${r.correct ? "ok" : "bad"}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
+            <div className="drow-top">
+              <span className={`kind kind-${r.post.kind}`}>{r.post.kind === "real" ? "REAL" : r.post.kind === "ghost" ? "GHOST POST" : "SCAM"}</span>
+              <span className="you">you: <b>{r.stamp.toUpperCase()}</b>{!season.stamps[r.post.id] && " (time ran out)"}</span>
+              <span className="mark">{r.correct ? "✓" : "✗"}</span>
+            </div>
+            <div className="drow-title">{r.post.role} · <span>{r.post.company}</span></div>
+            <div className="drow-note">{r.note}</div>
+            {r.post.tells.length > 0 && (
+              <ul className="tells">
+                {r.post.tells.map((t) => (
+                  <li key={t.type} className={r.caughtTells.includes(t.type) ? "caught" : ""}>
+                    <b>{r.caughtTells.includes(t.type) ? "🚩 " : ""}{TELLS[t.type].label}</b> {t.explain}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {r.post.source === "ai" && <div className="src">written by the Scammer AI</div>}
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
